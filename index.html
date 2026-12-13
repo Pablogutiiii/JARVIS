@@ -1,41 +1,47 @@
-<div class="jarvis">
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#030812">
+  <meta name="description" content="J.A.R.V.I.S. — asistente personal por voz.">
+  <title>J.A.R.V.I.S.</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <div class="jarvis">
+    <header class="top">
+      <div class="eyebrow">SISTEMA DE ASISTENCIA PERSONAL</div>
+      <h1>J.A.R.V.I.S.</h1>
+      <p class="status"><span class="status-dot"></span><span id="systemStatus">SISTEMA INICIADO</span></p>
+    </header>
 
-  <header class="top">
-    <h1>J.A.R.V.I.S.</h1>
-    <p class="status">
-      <span class="status-dot"></span>
-      SYSTEM ONLINE
-    </p>
-  </header>
+    <main class="main">
+      <button class="orb-container" id="orbButton" type="button" aria-label="Activar el micrófono">
+        <span class="wave wave-one"></span>
+        <span class="wave wave-two"></span>
+        <span class="wave wave-three"></span>
+        <span class="orb"><span class="orb-core"></span></span>
+      </button>
 
-  <main class="main">
+      <h2 id="mainTitle">¿En qué puedo ayudarte?</h2>
+      <p id="response" class="response" role="status" aria-live="polite">J.A.R.V.I.S. está preparado.</p>
+      <p class="hint" id="hint">PULSA LA ESFERA PARA HABLAR</p>
 
-    <button
-      class="orb-container"
-      id="orbButton"
-      onclick="toggleJarvis()"
-      aria-label="Activar o desactivar Jarvis"
-    >
-      <span class="wave wave-one"></span>
-      <span class="wave wave-two"></span>
-      <span class="wave wave-three"></span>
-      <span class="orb">
-        <span class="orb-core"></span>
-      </span>
-    </button>
+      <section class="chat-panel" aria-label="Conversación con JARVIS">
+        <div id="conversation" class="conversation">
+          <p class="welcome">También puedes escribirme aquí.</p>
+        </div>
+        <form id="chatForm" class="chat-form">
+          <label class="sr-only" for="messageInput">Escribe tu mensaje</label>
+          <input id="messageInput" type="text" maxlength="2000" placeholder="Escribe un mensaje..." autocomplete="off">
+          <button id="sendButton" type="submit">Enviar</button>
+        </form>
+      </section>
+    </main>
 
-    <h2 id="mainTitle">¿En qué puedo ayudarte?</h2>
-
-    <p id="response">JARVIS EN ESPERA.</p>
-
-    <p class="hint">
-      PULSA LA ESFERA PARA HABLAR
-    </p>
-
-  </main>
-
-  <footer>
-    J.A.R.V.I.S. PERSONAL SYSTEM
-  </footer>
-
-</div>
+    <footer>J.A.R.V.I.S. · ASISTENTE PERSONAL</footer>
+  </div>
+</body>
+</html>
