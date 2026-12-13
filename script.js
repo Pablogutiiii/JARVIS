@@ -1,296 +1,205 @@
+// J.A.R.V.I.S. — interfaz, voz y conexión segura con la IA.
+// La clave de Gemini NUNCA se guarda en este archivo.
+// Cuando despliegues el Worker, pega aquí su URL pública.
+const API_URL = "PEGA_AQUI_LA_URL_DE_TU_WORKER";
 
- // ======================================
- // J.A.R.V.I.S. - SISTEMA PRINCIPAL
- // ======================================
-
-const response = document.getElementById("response");
+const responseBox = document.getElementById("response");
 const mainTitle = document.getElementById("mainTitle");
+const orbButton = document.getElementById("orbButton");
+const systemStatus = document.getElementById("systemStatus");
+const hint = document.getElementById("hint");
+const conversationBox = document.getElementById("conversation");
+const chatForm = document.getElementById("chatForm");
+const messageInput = document.getElementById("messageInput");
+const sendButton = document.getElementById("sendButton");
 
-const SpeechRecognition =
-  window.SpeechRecognition ||
-  window.webkitSpeechRecognition;
-
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 let listening = false;
 let speaking = false;
 let recognitionActive = false;
-let voices = [];
 let restartTimer = null;
+let voices = [];
+let busy = false;
+const history = [];
 
-// ======================================
-// CARGAR VOCES
-// ======================================
-
-function loadVoices() {
-  voices = window.speechSynthesis.getVoices();
+function setStatus(text) {
+  systemStatus.textContent = text;
 }
 
-loadVoices();
-
-window.speechSynthesis.onvoiceschanged = loadVoices;
-
-// ======================================
-// SELECCIONAR VOZ
-// ======================================
+function loadVoices() {
+  voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+}
+if ("speechSynthesis" in window) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
 
 function selectSpanishVoice() {
   loadVoices();
-
-  const spanishVoices = voices.filter(voice =>
-    voice.lang.toLowerCase().startsWith("es")
-  );
-
-  const preferredNames = [
-    "alvaro",
-    "álvaro",
-    "jorge",
-    "pablo",
-    "diego",
-    "raul",
-    "raúl",
-    "enrique",
-    "miguel",
-    "antonio"
-  ];
-
-  const maleVoice = spanishVoices.find(voice =>
-    preferredNames.some(name =>
-      voice.name.toLowerCase().includes(name)
-    )
-  );
-
-  return maleVoice ||
-    spanishVoices.find(voice =>
-      voice.lang.toLowerCase() === "es-es"
-    ) ||
-    spanishVoices[0] ||
-    null;
+  const spanish = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith("es"));
+  return spanish.find(v => /es-es/i.test(v.lang)) || spanish[0] || null;
 }
 
-// ======================================
-// INICIALIZAR RECONOCIMIENTO
-// ======================================
-
-if (SpeechRecognition) {
-
-  recognition = new SpeechRecognition();
-
-  recognition.lang = "es-ES";
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-
-  recognition.onstart = function() {
-    recognitionActive = true;
-    response.textContent = "TE ESCUCHO.";
-  };
-
-  recognition.onresult = function(event) {
-    const text = event.results[0][0].transcript;
-
-    response.textContent = "HAS DICHO: " + text;
-
-    answerJarvis(text);
-  };
-
-  recognition.onerror = function(event) {
-    console.error("Error de reconocimiento:", event.error);
-
-    if (
-      event.error === "not-allowed" ||
-      event.error === "service-not-allowed"
-    ) {
-      listening = false;
-      response.textContent =
-        "Necesito permiso para utilizar el micrófono.";
-    }
-  };
-
-  recognition.onend = function() {
-    recognitionActive = false;
-
-    if (listening && !speaking) {
-      scheduleListening();
-    }
-  };
-
-} else {
-  response.textContent =
-    "Este navegador no admite reconocimiento de voz.";
+function addMessage(role, text) {
+  const welcome = conversationBox.querySelector(".welcome");
+  if (welcome) welcome.remove();
+  const item = document.createElement("div");
+  item.className = "message " + (role === "user" ? "user" : "assistant");
+  item.textContent = text;
+  conversationBox.appendChild(item);
+  conversationBox.scrollTop = conversationBox.scrollHeight;
 }
 
-// ======================================
-// ACTIVAR / DESACTIVAR
-// ======================================
+function showAssistant(text) {
+  responseBox.textContent = text;
+  addMessage("assistant", text);
+}
 
-function toggleJarvis() {
-  if (listening) {
-    stopJarvis();
-  } else {
-    startJarvis();
+async function askJarvis(text) {
+  const prompt = String(text || "").trim();
+  if (!prompt || busy) return;
+  if (API_URL === "PEGA_AQUI_LA_URL_DE_TU_WORKER") {
+    const message = "La interfaz ya está lista, pero falta conectar el servidor seguro de inteligencia artificial.";
+    responseBox.textContent = message;
+    addMessage("assistant", message);
+    return;
+  }
+
+  busy = true;
+  sendButton.disabled = true;
+  responseBox.textContent = "PROCESANDO CONSULTA...";
+  setStatus("CONECTANDO CON LA IA");
+  history.push({ role: "user", parts: [{ text: prompt }] });
+  addMessage("user", prompt);
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: history.slice(-12) })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "No se pudo obtener una respuesta.");
+    const answer = String(data.reply || "").trim();
+    if (!answer) throw new Error("La IA no ha devuelto texto.");
+    history.push({ role: "model", parts: [{ text: answer }] });
+    showAssistant(answer);
+    if (listening) speak(answer);
+  } catch (error) {
+    history.pop();
+    const message = "No he podido conectar con la IA. " + (error.message || "Comprueba la conexión.");
+    responseBox.textContent = message;
+    addMessage("assistant", message);
+    setStatus("ERROR DE CONEXIÓN");
+    if (listening) scheduleListening();
+  } finally {
+    busy = false;
+    sendButton.disabled = false;
+    if (!speaking) setStatus("SISTEMA PREPARADO");
   }
 }
 
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speaking = true;
+  if (recognition && recognitionActive) recognition.abort();
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES";
+  utterance.rate = 0.94;
+  utterance.pitch = 0.92;
+  utterance.volume = 1;
+  const voice = selectSpanishVoice();
+  if (voice) utterance.voice = voice;
+  utterance.onend = () => {
+    speaking = false;
+    if (listening) scheduleListening();
+    else setStatus("SISTEMA PREPARADO");
+  };
+  utterance.onerror = () => {
+    speaking = false;
+    if (listening) scheduleListening();
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
+function startListening() {
+  if (!recognition || !listening || speaking || busy || recognitionActive) return;
+  try { recognition.start(); } catch (_) { /* El navegador puede seguir cerrando la sesión anterior. */ }
+}
+
+function scheduleListening() {
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(startListening, 900);
+}
+
 function startJarvis() {
-  if (!recognition) return;
-
+  if (!recognition) {
+    responseBox.textContent = "Este navegador no admite reconocimiento de voz. Puedes escribirme abajo.";
+    return;
+  }
   listening = true;
-
+  orbButton.classList.add("active");
+  orbButton.setAttribute("aria-label", "Desactivar el micrófono");
   mainTitle.textContent = "J.A.R.V.I.S. ACTIVADO";
-  response.textContent =
-    "A su servicio. Le escucho.";
-
+  hint.textContent = "PULSA LA ESFERA PARA DETENER";
+  setStatus("MICRÓFONO ACTIVO");
+  responseBox.textContent = "A su servicio. Le escucho.";
   startListening();
 }
 
 function stopJarvis() {
   listening = false;
+  clearTimeout(restartTimer);
+  if (recognition) recognition.abort();
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   speaking = false;
-
-  clearTimeout(restartTimer);
-
-  if (recognition) {
-    recognition.abort();
-  }
-
-  window.speechSynthesis.cancel();
-
+  orbButton.classList.remove("active");
+  orbButton.setAttribute("aria-label", "Activar el micrófono");
   mainTitle.textContent = "¿En qué puedo ayudarte?";
-  response.textContent = "JARVIS EN ESPERA.";
+  hint.textContent = "PULSA LA ESFERA PARA HABLAR";
+  setStatus("SISTEMA PREPARADO");
+  responseBox.textContent = "Micrófono desactivado. También puedes escribirme.";
 }
 
-// ======================================
-// ESCUCHAR
-// ======================================
-
-function startListening() {
-  if (
-    !listening ||
-    speaking ||
-    recognitionActive ||
-    !recognition
-  ) return;
-
-  try {
-    recognition.start();
-  } catch (error) {
-    console.log("Reconocimiento ocupado:", error);
-  }
-}
-
-function scheduleListening() {
-  clearTimeout(restartTimer);
-
-  restartTimer = setTimeout(() => {
-    startListening();
-  }, 800);
-}
-
-// ======================================
-// PROCESAR ÓRDENES
-// ======================================
-
-function answerJarvis(text) {
-  const command = text.toLowerCase().trim();
-
-  let answer;
-
-  if (command.includes("hola")) {
-    answer = "Buenos días. ¿En qué puedo ayudarle?";
-  }
-
-  else if (
-    command.includes("cómo estás") ||
-    command.includes("como estas")
-  ) {
-    answer =
-      "Todos mis sistemas funcionan correctamente. Gracias por preguntar.";
-  }
-
-  else if (
-    command.includes("quién eres") ||
-    command.includes("quien eres")
-  ) {
-    answer =
-      "Soy J.A.R.V.I.S., su asistente personal. Estoy a su servicio.";
-  }
-
-  else if (command.includes("gracias")) {
-    answer =
-      "Siempre a su servicio.";
-  }
-
-  else if (
-    command.includes("qué puedes hacer") ||
-    command.includes("que puedes hacer")
-  ) {
-    answer =
-      "Puedo escuchar sus órdenes y responder a algunas preguntas. Mi conexión de inteligencia artificial todavía está pendiente.";
-  }
-
-  else if (
-    command.includes("apágate") ||
-    command.includes("apagarte") ||
-    command.includes("desactívate") ||
-    command.includes("desactivarte")
-  ) {
-    stopJarvis();
-    return;
-  }
-
-  else {
-    answer =
-      "Interesante consulta. Todavía estoy esperando mi conexión de inteligencia artificial para responder con mayor precisión.";
-  }
-
-  response.textContent = answer;
-
-  speak(answer);
-}
-
-// ======================================
-// HABLAR
-// ======================================
-
-function speak(text) {
-  speaking = true;
-
-  if (recognition && recognitionActive) {
-    recognition.abort();
-  }
-
-  window.speechSynthesis.cancel();
-
-  const speech = new SpeechSynthesisUtterance(text);
-
-  speech.lang = "es-ES";
-  speech.rate = 0.92;
-  speech.pitch = 0.90;
-  speech.volume = 1;
-
-  const selectedVoice = selectSpanishVoice();
-
-  if (selectedVoice) {
-    speech.voice = selectedVoice;
-  }
-
-  speech.onend = function() {
-    speaking = false;
-
-    if (listening) {
-      scheduleListening();
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "es-ES";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onstart = () => {
+    recognitionActive = true;
+    responseBox.textContent = "TE ESCUCHO...";
+  };
+  recognition.onresult = event => {
+    const spokenText = event.results[0][0].transcript;
+    askJarvis(spokenText);
+  };
+  recognition.onerror = event => {
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      listening = false;
+      orbButton.classList.remove("active");
+      setStatus("MICRÓFONO SIN PERMISO");
+      responseBox.textContent = "Necesito permiso para utilizar el micrófono. Puedes escribirme abajo.";
     }
   };
-
-  speech.onerror = function(event) {
-    console.error("Error de voz:", event.error);
-
-    speaking = false;
-
-    if (listening) {
-      scheduleListening();
-    }
+  recognition.onend = () => {
+    recognitionActive = false;
+    if (listening && !speaking && !busy) scheduleListening();
   };
-
-  window.speechSynthesis.speak(speech);
+} else {
+  responseBox.textContent = "Reconocimiento de voz no disponible en este navegador. Puedes escribirme abajo.";
 }
+
+orbButton.addEventListener("click", () => listening ? stopJarvis() : startJarvis());
+chatForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const text = messageInput.value.trim();
+  if (!text || busy) return;
+  messageInput.value = "";
+  askJarvis(text);
+});
+
+setStatus("SISTEMA PREPARADO");
