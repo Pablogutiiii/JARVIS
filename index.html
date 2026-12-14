@@ -7,9 +7,7 @@
   <title>J.A.R.V.I.S.</title>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -61,9 +59,7 @@
     }
 
     @keyframes pulse {
-      50% {
-        box-shadow: 0 0 45px #00d9ff;
-      }
+      50% { box-shadow: 0 0 45px #00d9ff; }
     }
 
     input {
@@ -88,9 +84,7 @@
       cursor: pointer;
     }
 
-    button:hover {
-      background: #075477;
-    }
+    button:hover { background: #075477; }
 
     #response {
       min-height: 70px;
@@ -145,9 +139,11 @@
     async function sendMessage(text) {
       if (!text.trim()) return;
 
+      // Vaciar el cuadro al enviar, también al usar el botón o el micrófono.
+      messageInput.value = "";
+
       window.speechSynthesis.cancel();
 
-      messageInput.value = text;
       responseBox.textContent = "Procesando...";
       statusBox.textContent = "JARVIS ESTÁ PENSANDO...";
 
@@ -214,6 +210,7 @@
 
     messageInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
+        event.preventDefault();
         sendMessage(messageInput.value);
       }
     });
