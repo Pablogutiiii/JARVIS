@@ -32,7 +32,12 @@
     .account button{width:100%}
     .main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:18px;overflow-y:auto}
     .topbar{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .topbar-left{display:flex;align-items:center;gap:12px}
+    .topbar-left{display:flex;align-items:center;gap:12px;flex-shrink:0}
+    .topbar-brand{display:none;flex:1;min-width:0;align-items:center;justify-content:center;gap:10px;height:54px}
+    .topbar-brand.active{display:flex}
+    .topbar-brand h1{font-size:16px;letter-spacing:3px;margin:0;white-space:nowrap}
+    .topbar-brand .reactor{width:48px!important;height:48px!important;margin:0!important;flex:0 0 48px}
+    .topbar-brand .reactor svg{width:100%;height:100%}
     .toggle{font-size:20px;padding:7px 12px}
     .status{color:#00ff9d;font-size:12px;letter-spacing:1px}
     .panel{width:100%;max-width:760px;margin:auto;text-align:center;padding:20px 20px 25px;border:1px solid #087caa;border-radius:20px;background:rgba(0,15,30,.82);box-shadow:0 0 30px #006b9c55}
@@ -96,6 +101,7 @@
           <button class="toggle" id="toggleSidebar" aria-label="Mostrar u ocultar menú">☰</button>
           <div class="status" id="status">SISTEMA INICIADO</div>
         </div>
+        <div class="topbar-brand" id="topbarBrand"></div>
         <div class="status" id="syncStatus">NUBE: CONECTANDO</div>
       </div>
 
@@ -179,6 +185,25 @@
     const historyList = document.getElementById("historyList");
     const projectFilter = document.getElementById("projectFilter");
     const welcomePanel = document.getElementById("welcomePanel");
+    const topbarBrand = document.getElementById("topbarBrand");
+    const brandTitle = welcomePanel.querySelector("h1");
+    const brandReactor = welcomePanel.querySelector(".reactor");
+    const welcomeText = welcomePanel.querySelector(".welcome");
+    
+    function setBrandCompact(compact) {
+      if (compact) {
+        if (brandTitle.parentElement !== topbarBrand) topbarBrand.append(brandTitle, brandReactor);
+        topbarBrand.classList.add("active");
+        welcomePanel.classList.add("hidden-view");
+      } else {
+        if (brandTitle.parentElement !== welcomePanel) {
+          welcomePanel.insertBefore(brandTitle, welcomeText);
+          welcomePanel.insertBefore(brandReactor, welcomeText);
+        }
+        topbarBrand.classList.remove("active");
+        welcomePanel.classList.remove("hidden-view");
+      }
+    }
 
     let currentUser = null;
     let currentConversationId = null;
@@ -190,7 +215,8 @@
     function setStatus(text) { statusBox.textContent = text; }
 
     function addBubble(role, content) {
-      welcomePanel.classList.add("hidden-view");
+      if (role === "user") setBrandCompact(true);
+      else welcomePanel.classList.add("hidden-view");
       const bubble = document.createElement("div");
       bubble.className = "bubble " + (role === "user" ? "user" : "assistant");
       bubble.textContent = content;
@@ -200,7 +226,7 @@
 
     function renderMessages(rows) {
       messagesBox.replaceChildren();
-      welcomePanel.classList.toggle("hidden-view", rows.length > 0);
+      setBrandCompact(rows.length > 0);
       rows.forEach(row => addBubble(row.role, row.content));
     }
 
@@ -331,7 +357,7 @@
       currentProjectId = projectFilter.value !== "all" && projectFilter.value !== "none" ? projectFilter.value : null;
       history = [];
       messagesBox.replaceChildren();
-      welcomePanel.classList.remove("hidden-view");
+      setBrandCompact(false);
       renderHistory();
       messageInput.focus();
       setStatus("NUEVO CHAT");
