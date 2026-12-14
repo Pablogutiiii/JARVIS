@@ -377,8 +377,7 @@
       try {
         await loadProjects();
         await loadConversations();
-        if (conversations.length) await openConversation(conversations[0].id);
-        else await startNewChat();
+        await startNewChat();
       } catch (error) {
         syncStatus.textContent = "ERROR DE SINCRONIZACIÓN";
         alert("La cuenta está conectada, pero hubo un problema cargando los datos: " + error.message);
