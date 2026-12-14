@@ -24,6 +24,10 @@
     .history-list{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:5px}
     .history-item{width:100%;text-align:left;background:transparent;border-color:transparent;color:#c9eaf4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
     .history-item.active{border-color:#087caa;background:#06334b;color:#00eaff}
+    .history-row{display:flex;align-items:center;gap:4px}
+    .history-row .history-item{flex:1;min-width:0}
+    .history-delete{flex-shrink:0;padding:7px 9px;border-color:#65404a;background:#28131c;color:#ff9aaa;font-size:12px}
+    .history-delete:hover{background:#51202d}
     .account{border-top:1px solid #16465d;padding-top:12px;display:flex;flex-direction:column;gap:8px;color:#9fc2d1;font-size:12px;overflow-wrap:anywhere}
     .account button{width:100%}
     .main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:18px;overflow-y:auto}
@@ -190,13 +194,49 @@
         historyList.appendChild(empty);
       }
       visible.forEach(conversation => {
+        const row = document.createElement("div");
+        row.className = "history-row";
         const button = document.createElement("button");
         button.className = "history-item" + (conversation.id === currentConversationId ? " active" : "");
         button.textContent = conversation.title || "Nuevo chat";
         button.title = button.textContent;
         button.addEventListener("click", () => openConversation(conversation.id));
-        historyList.appendChild(button);
+        const remove = document.createElement("button");
+        remove.className = "history-delete";
+        remove.type = "button";
+        remove.textContent = "🗑";
+        remove.title = "Eliminar conversación";
+        remove.setAttribute("aria-label", "Eliminar conversación");
+        remove.addEventListener("click", () => deleteConversation(conversation.id));
+        row.append(button, remove);
+        historyList.appendChild(row);
       });
+    }
+
+    async function deleteConversation(id) {
+      const conversation = conversations.find(c => c.id === id);
+      const title = conversation?.title || "esta conversación";
+      if (!confirm('¿Seguro que quieres eliminar "' + title + '"? Esta acción no se puede deshacer.')) return;
+      try {
+        setStatus("ELIMINANDO CONVERSACIÓN...");
+        const { error: messagesError } = await db.from("messages").delete().eq("conversation_id", id);
+        if (messagesError) throw messagesError;
+        const { error: conversationError } = await db.from("conversations").delete().eq("id", id);
+        if (conversationError) throw conversationError;
+        conversations = conversations.filter(c => c.id !== id);
+        if (currentConversationId === id) {
+          currentConversationId = null;
+          currentProjectId = null;
+          history = [];
+          messagesBox.replaceChildren();
+          welcomePanel.classList.remove("hidden-view");
+        }
+        renderHistory();
+        setStatus("JARVIS ACTIVO");
+      } catch (error) {
+        setStatus("ERROR AL ELIMINAR");
+        alert("No se pudo eliminar la conversación: " + error.message);
+      }
     }
 
     async function openConversation(id) {
