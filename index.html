@@ -59,6 +59,9 @@
     .auth-card h2{letter-spacing:4px;margin:0 0 8px}
     .auth-card p{color:#9fc2d1;font-size:13px;line-height:1.5}
     .auth-card input{margin:7px 0}
+    .password-wrap{display:flex;gap:7px;align-items:center}
+    .password-wrap input{flex:1;min-width:0}
+    .password-wrap button{white-space:nowrap;padding:12px 10px;font-size:12px}
     .auth-buttons{display:flex;gap:8px;margin-top:8px}
     .auth-buttons button{flex:1}
     .auth-message{min-height:35px;color:#00ff9d;font-size:13px;margin-top:12px}
@@ -148,7 +151,10 @@
       <h2>J.A.R.V.I.S.</h2>
       <p>Inicia sesión o crea una cuenta para guardar tus conversaciones y proyectos en la nube.</p>
       <input id="authEmail" type="email" placeholder="Correo electrónico" autocomplete="email">
-      <input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password">
+      <div class="password-wrap">
+        <input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password">
+        <button id="togglePassword" type="button" aria-label="Mostrar contraseña">Ver</button>
+      </div>
       <div class="auth-buttons">
         <button id="signIn">Iniciar sesión</button>
         <button id="signUp">Crear cuenta</button>
@@ -483,14 +489,34 @@
       else authMessage.textContent = "Te hemos enviado un correo para confirmar la cuenta. Confírmalo y después inicia sesión.";
     });
 
+    document.getElementById("togglePassword").addEventListener("click", () => {
+      const field = document.getElementById("authPassword");
+      const button = document.getElementById("togglePassword");
+      const showing = field.type === "text";
+      field.type = showing ? "password" : "text";
+      button.textContent = showing ? "Ver" : "Ocultar";
+      button.setAttribute("aria-label", showing ? "Mostrar contraseña" : "Ocultar contraseña");
+    });
+
     document.getElementById("signIn").addEventListener("click", async () => {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
+      if (!email || !password) {
+        authMessage.textContent = "Introduce tu correo y contraseña";
+        return;
+      }
       authMessage.textContent = "Iniciando sesión...";
-      const {data,error} = await db.auth.signInWithPassword({email,password});
-      if (error) { authMessage.textContent = error.message; return; }
-      authMessage.textContent = "";
-      await enterApp(data.user);
+      try {
+        const {data,error} = await db.auth.signInWithPassword({email,password});
+        if (error) {
+          authMessage.textContent = "No se pudo iniciar sesión: " + error.message;
+          return;
+        }
+        authMessage.textContent = "";
+        await enterApp(data.user);
+      } catch (error) {
+        authMessage.textContent = "Error al iniciar sesión: " + (error?.message || "Comprueba tu conexión");
+      }
     });
 
     document.getElementById("logout").addEventListener("click", async () => {
