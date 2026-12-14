@@ -329,6 +329,7 @@
     }
 
     async function enterApp(user) {
+      if (currentUser?.id === user.id && authScreen.classList.contains("hidden-view")) return;
       currentUser = user;
       authScreen.classList.add("hidden-view");
       document.getElementById("accountEmail").textContent = user.email || "Sesión iniciada";
