@@ -144,7 +144,7 @@
       <div class="messages" id="messages"></div>
 
       <div class="composer">
-        <input id="message" type="text" placeholder="Escribe algo para JARVIS..." autocomplete="off">
+        <input id="message" name="jarvis-message-input" type="text" placeholder="Escribe algo para JARVIS..." autocomplete="new-password" autocapitalize="off" spellcheck="false">
         <button id="send">Enviar</button>
         <button id="mic" title="Hablar">🎙️</button>
         <button id="stop" title="Silenciar">🔇</button>
@@ -177,6 +177,7 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const messageInput = document.getElementById("message");
+    messageInput.value = "";
     const messagesBox = document.getElementById("messages");
     const statusBox = document.getElementById("status");
     const syncStatus = document.getElementById("syncStatus");
