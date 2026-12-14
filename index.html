@@ -193,10 +193,41 @@
       }
     }
 
+    function cleanTextForSpeech(text) {
+      return String(text || "")
+        // Eliminar bloques de código y enlaces Markdown.
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/`([^\`]+)`/g, "$1")
+        .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
+        // Eliminar URLs para que no se lean carácter por carácter.
+        .replace(/https?:\/\/\S+/gi, " ")
+        // Quitar encabezados, citas y marcas de listas.
+        .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+        .replace(/^\s*>+\s?/gm, "")
+        .replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/gm, "")
+        // Quitar separadores y líneas de tablas Markdown.
+        .replace(/^\s*(?:[-*_]\s*){3,}$/gm, " ")
+        .replace(/^\s*\|?[\s:|-]+\|\s*$/gm, " ")
+        .replace(/\|/g, " ")
+        // Quitar negritas, cursivas, tachado y subrayado Markdown.
+        .replace(/\*{1,3}/g, "")
+        .replace(/_{1,3}/g, "")
+        .replace(/~~/g, "")
+        .replace(/<[^>]*>/g, " ")
+        // Normalizar espacios sin eliminar la puntuación normal.
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n{2,}/g, ". ")
+        .replace(/\s+([,.;:!?])/g, "$1")
+        .trim();
+    }
+
     function speak(text) {
       if (!("speechSynthesis" in window)) return;
 
-      const speech = new SpeechSynthesisUtterance(text);
+      const cleanText = cleanTextForSpeech(text);
+      if (!cleanText) return;
+
+      const speech = new SpeechSynthesisUtterance(cleanText);
       speech.lang = "es-ES";
       speech.rate = 1;
       speech.pitch = 0.9;
