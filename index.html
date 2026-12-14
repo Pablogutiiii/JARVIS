@@ -109,11 +109,19 @@
             <circle cx="150" cy="150" r="135" fill="url(#reactorSteel)" stroke="#b2c5ce" stroke-opacity=".55" stroke-width="2"/>
             <circle cx="150" cy="150" r="122" fill="#071522" stroke="#182f40" stroke-width="8"/>
             <circle cx="150" cy="150" r="113" fill="url(#reactorGlass)" stroke="#6b8c9b" stroke-width="2"/>
-            <circle cx="150" cy="150" r="99" fill="none" stroke="#8bdff0" stroke-opacity=".65" stroke-width="3"/>
+            <circle cx="150" cy="150" r="99" fill="none" stroke="#8bdff0" stroke-opacity=".85" stroke-width="3"/>
+            <g fill="#72eaff" stroke="#c7fbff" stroke-width="1.5" filter="url(#reactorSoftGlow)">
+              <path d="M137 28h26v12h-26z"/><path d="M137 260h26v12h-26z"/>
+              <path d="M28 137h12v26H28z"/><path d="M260 137h12v26h-12z"/>
+              <path d="M62 52l19 19-9 9-19-19z"/><path d="M219 229l9-9 19 19-9 9z"/>
+              <path d="M238 52l9 9-19 19-9-9z"/><path d="M52 238l19-19 9 9-19 19z"/>
+            </g>
+            <circle cx="150" cy="150" r="91" fill="none" stroke="#25cfff" stroke-width="5" stroke-dasharray="27 8" filter="url(#reactorSoftGlow)"/>
+            <circle cx="150" cy="150" r="63" fill="url(#reactorLight)" opacity="1" filter="url(#reactorSoftGlow)"/>
             <circle cx="150" cy="150" r="91" fill="none" stroke="#0a759b" stroke-width="7" stroke-dasharray="34 9" opacity=".8"/>
             <circle cx="150" cy="150" r="76" fill="#061522" stroke="url(#reactorSteel)" stroke-width="10"/>
             <circle cx="150" cy="150" r="63" fill="url(#reactorLight)" opacity=".92" filter="url(#reactorSoftGlow)"/>
-            <circle cx="150" cy="150" r="52" fill="#061a2a" stroke="#8eddeb" stroke-width="2"/>
+            <circle cx="150" cy="150" r="52" fill="#08243a" stroke="#b6f7ff" stroke-width="3" filter="url(#reactorSoftGlow)"/>
             <circle cx="150" cy="150" r="43" fill="none" stroke="#4db9d3" stroke-width="2" opacity=".75"/>
             <path d="M150 91v17 M150 192v17 M91 150h17 M192 150h17 M108 108l12 12 M180 180l12 12 M192 108l-12 12 M120 180l-12 12" stroke="#a9e8f1" stroke-width="3" stroke-linecap="round" opacity=".75"/>
             <rect x="43" y="126" width="214" height="48" rx="8" fill="#06121e" stroke="#7896a4" stroke-width="2"/>
@@ -369,12 +377,39 @@
       }
     }
 
+    function numberToSpanish(n) {
+      if (!Number.isSafeInteger(n) || n < 0) return String(n);
+      const units = ["cero","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve"];
+      const teens = ["diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve"];
+      const tens = ["","","veinte","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"];
+      const hundreds = ["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
+      function under1000(x) {
+        if (x < 10) return units[x];
+        if (x < 20) return teens[x-10];
+        if (x < 30) return x === 20 ? "veinte" : "veinti" + units[x-20];
+        if (x < 100) return tens[Math.floor(x/10)] + (x%10 ? " y " + units[x%10] : "");
+        if (x === 100) return "cien";
+        return hundreds[Math.floor(x/100)] + (x%100 ? " " + under1000(x%100) : "");
+      }
+      if (n < 1000) return under1000(n);
+      if (n < 1000000) {
+        const th = Math.floor(n/1000), rest=n%1000;
+        return (th===1 ? "mil" : under1000(th)+" mil") + (rest ? " " + under1000(rest) : "");
+      }
+      if (n < 1000000000) {
+        const m=Math.floor(n/1000000), rest=n%1000000;
+        return (m===1 ? "un millón" : under1000(m)+" millones") + (rest ? " " + numberToSpanish(rest) : "");
+      }
+      return String(n);
+    }
+
     function cleanTextForSpeech(text) {
       return String(text || "")
         .replace(/```[\s\S]*?```/g, " ")
         .replace(/`([^`]+)`/g, "$1")
         .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
         .replace(/https?:\/\/\S+/gi, " ")
+        .replace(/(?<![\\d.,])\\d{2,}(?![\\d.,])/g, value => numberToSpanish(Number(value)))
         .replace(/^\s{0,3}#{1,6}\s*/gm, "")
         .replace(/^\s*>+\s?/gm, "")
         .replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/gm, "")
