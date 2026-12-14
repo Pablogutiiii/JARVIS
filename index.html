@@ -61,7 +61,8 @@
     .auth-card input{margin:7px 0}
     .password-wrap{display:flex;gap:7px;align-items:center}
     .password-wrap input{flex:1;min-width:0}
-    .password-wrap button{white-space:nowrap;padding:12px 10px;font-size:12px}
+    .password-wrap button{flex:0 0 44px;width:44px;height:44px;padding:9px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid #087caa;color:#8feaff}
+    .password-wrap button svg{width:21px;height:21px;display:block}
     .auth-buttons{display:flex;gap:8px;margin-top:8px}
     .auth-buttons button{flex:1}
     .auth-message{min-height:35px;color:#00ff9d;font-size:13px;margin-top:12px}
@@ -153,7 +154,7 @@
       <input id="authEmail" type="email" placeholder="Correo electrónico" autocomplete="email">
       <div class="password-wrap">
         <input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password">
-        <button id="togglePassword" type="button" aria-label="Mostrar contraseña">Ver</button>
+        <button id="togglePassword" type="button" aria-label="Mostrar contraseña" title="Mostrar contraseña"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       <div class="auth-buttons">
         <button id="signIn">Iniciar sesión</button>
@@ -494,8 +495,11 @@
       const button = document.getElementById("togglePassword");
       const showing = field.type === "text";
       field.type = showing ? "password" : "text";
-      button.textContent = showing ? "Ver" : "Ocultar";
+      button.innerHTML = showing
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.9"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"/></svg>';
       button.setAttribute("aria-label", showing ? "Mostrar contraseña" : "Ocultar contraseña");
+      button.title = showing ? "Mostrar contraseña" : "Ocultar contraseña";
     });
 
     document.getElementById("signIn").addEventListener("click", async () => {
