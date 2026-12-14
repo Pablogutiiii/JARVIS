@@ -19,6 +19,8 @@
     .brand{font-size:20px;letter-spacing:4px;text-align:center;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .side-actions button{font-size:13px;padding:10px 5px}
+    .delete-all-button{width:100%;font-size:13px;border-color:#65404a;background:#28131c;color:#ff9aaa}
+    .delete-all-button:hover{background:#51202d}
     .project-filter{width:100%;padding:10px;border:1px solid #087caa;border-radius:8px;background:#061827;color:#d9f8ff}
     .side-label{font-size:11px;letter-spacing:2px;color:#7295a8;margin:7px 3px 0}
     .history-list{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:5px}
@@ -68,6 +70,7 @@
         <button id="newChat">＋ Nuevo chat</button>
         <button id="newProject">＋ Proyecto</button>
       </div>
+      <button id="deleteConversations" class="delete-all-button">🗑 Eliminar conversaciones</button>
       <select class="project-filter" id="projectFilter" aria-label="Filtrar por proyecto">
         <option value="all">Todos los chats</option>
         <option value="none">Sin proyecto</option>
@@ -236,6 +239,35 @@
       } catch (error) {
         setStatus("ERROR AL ELIMINAR");
         alert("No se pudo eliminar la conversación: " + error.message);
+      }
+    }
+
+    async function deleteAllConversations() {
+      if (!conversations.length) {
+        alert("No tienes conversaciones para eliminar.");
+        return;
+      }
+      const confirmed = confirm("¿Seguro que quieres eliminar TODAS tus conversaciones y sus mensajes? Los proyectos se conservarán. Esta acción no se puede deshacer.");
+      if (!confirmed) return;
+      try {
+        setStatus("ELIMINANDO CONVERSACIONES...");
+        const ids = conversations.map(c => c.id);
+        const { error: messagesError } = await db.from("messages").delete().in("conversation_id", ids);
+        if (messagesError) throw messagesError;
+        const { error: conversationsError } = await db.from("conversations").delete().in("id", ids);
+        if (conversationsError) throw conversationsError;
+        conversations = [];
+        currentConversationId = null;
+        currentProjectId = null;
+        history = [];
+        messagesBox.replaceChildren();
+        welcomePanel.classList.remove("hidden-view");
+        renderHistory();
+        setStatus("JARVIS ACTIVO");
+        alert("Todas las conversaciones se han eliminado. Tus proyectos siguen guardados.");
+      } catch (error) {
+        setStatus("ERROR AL ELIMINAR");
+        alert("No se pudieron eliminar las conversaciones: " + error.message);
       }
     }
 
@@ -417,6 +449,7 @@
 
     document.getElementById("newChat").addEventListener("click", startNewChat);
     document.getElementById("newProject").addEventListener("click", createProject);
+    document.getElementById("deleteConversations").addEventListener("click", deleteAllConversations);
     projectFilter.addEventListener("change", renderHistory);
     document.getElementById("toggleSidebar").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("hidden"));
     document.getElementById("send").addEventListener("click", () => sendMessage(messageInput.value));
