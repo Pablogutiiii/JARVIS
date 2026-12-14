@@ -91,7 +91,29 @@
 
       <section class="panel" id="welcomePanel">
         <h1>J.A.R.V.I.S.</h1>
-        <div class="orb">◉</div>
+        <div class="orb" aria-label="Reactor JARVIS" style="width:190px;height:190px;border:0;box-shadow:none;animation:none;border-radius:50%;overflow:hidden;margin:15px auto 22px">
+          <svg viewBox="0 0 300 300" width="100%" height="100%" role="img" aria-label="Reactor circular azul JARVIS">
+            <defs>
+              <radialGradient id="core" cx="50%" cy="48%" r="55%"><stop offset="0" stop-color="#eaffff"/><stop offset=".18" stop-color="#62eaff"/><stop offset=".42" stop-color="#087dbd"/><stop offset=".72" stop-color="#03172d"/><stop offset="1" stop-color="#000711"/></radialGradient>
+              <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8f8ff"/><stop offset=".28" stop-color="#31516c"/><stop offset=".55" stop-color="#071729"/><stop offset=".82" stop-color="#9ac8df"/><stop offset="1" stop-color="#152d45"/></linearGradient>
+              <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <circle cx="150" cy="150" r="145" fill="#020b18" stroke="#087fc4" stroke-width="4" filter="url(#glow)"/>
+            <circle cx="150" cy="150" r="133" fill="url(#metal)" stroke="#9bdfff" stroke-width="2"/>
+            <circle cx="150" cy="150" r="119" fill="#031326" stroke="#00cfff" stroke-width="5"/>
+            <circle cx="150" cy="150" r="105" fill="url(#core)" stroke="#176c9d" stroke-width="7"/>
+            <g fill="#8df5ff" filter="url(#glow)">
+              <path d="M142 20h16v26h-16z"/><path d="M142 254h16v26h-16z"/>
+              <path d="M20 142h26v16H20z"/><path d="M254 142h26v16h-26z"/>
+              <path d="M57 49l14 14-18 18-14-14z"/><path d="M247 49l14-14 18 18-14 14z"/>
+              <path d="M49 243l14-14 18 18-14 14z"/><path d="M237 247l18-18 14 14-18 18z"/>
+            </g>
+            <circle cx="150" cy="150" r="77" fill="#031a30" stroke="#00d9ff" stroke-width="5" filter="url(#glow)"/>
+            <circle cx="150" cy="150" r="65" fill="none" stroke="#7eeeff" stroke-width="2" stroke-dasharray="5 7"/>
+            <rect x="37" y="119" width="226" height="62" rx="9" fill="#020c1b" stroke="#8beaff" stroke-width="3" filter="url(#glow)"/>
+            <text x="150" y="160" text-anchor="middle" fill="#7eeeff" font-family="Arial,sans-serif" font-size="35" font-weight="bold" letter-spacing="3">JARVIS</text>
+          </svg>
+        </div>
         <div class="welcome">Buenos días. Soy JARVIS. ¿En qué puedo ayudarte?</div>
         <div class="small">ASISTENTE PERSONAL · HISTORIAL SINCRONIZADO</div>
       </section>
