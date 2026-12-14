@@ -144,7 +144,7 @@
       <div class="messages" id="messages"></div>
 
       <div class="composer">
-        <input id="message" name="jarvis-message-input" type="text" placeholder="Escribe algo para JARVIS..." autocomplete="new-password" autocapitalize="off" spellcheck="false">
+        <input id="message" name="message" type="text" placeholder="Escribe algo para JARVIS..." autocomplete="off" autocapitalize="off" spellcheck="false" readonly>
         <button id="send">Enviar</button>
         <button id="mic" title="Hablar">🎙️</button>
         <button id="stop" title="Silenciar">🔇</button>
@@ -178,6 +178,10 @@
 
     const messageInput = document.getElementById("message");
     messageInput.value = "";
+    messageInput.addEventListener("focus", () => {
+      messageInput.removeAttribute("readonly");
+      messageInput.value = "";
+    }, { once: true });
     const messagesBox = document.getElementById("messages");
     const statusBox = document.getElementById("status");
     const syncStatus = document.getElementById("syncStatus");
