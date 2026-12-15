@@ -374,7 +374,7 @@
       const response = await fetch(API_URL, {
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message:promptText,history:[]})
+        body:JSON.stringify({message:promptText,history:[],skipWebSearch:true})
       });
       if (!response.ok) throw new Error("No se pudo generar el título");
       const data = await response.json();
@@ -479,7 +479,7 @@
         "Mensaje del usuario: " + userMessage,
         "Respuesta de JARVIS (solo contexto, no fuente de hechos): " + assistantReply
       ].join("\n");
-      const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:promptText,history:[]})});
+      const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:promptText,history:[],skipWebSearch:true})});
       if (!response.ok) throw new Error("Servicio de memoria no disponible");
       const data = await response.json();
       const raw = String(data.response || data.answer || data.reply || "").trim();
@@ -540,7 +540,7 @@
         const result = await fetch(API_URL, {
           method:"POST",
           headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({message:formatRule + memoryContext + "\\n\\nConsulta del usuario: " + clean,history})
+          body:JSON.stringify({message:formatRule + memoryContext + "\\n\\nConsulta del usuario: " + clean,searchQuery:clean,history})
         });
         if (!result.ok) throw new Error("Error del servidor: " + result.status);
         const data = await result.json();
