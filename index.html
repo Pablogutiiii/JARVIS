@@ -1070,38 +1070,24 @@
       const clean = cleanTextForSpeech(text);
       if (!clean) return;
 
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      synth.cancel();
       applySelectedVoice();
+
+      // Una única locución evita reinicios del motor y pausas entre fragmentos.
+      const speech = new SpeechSynthesisUtterance(clean);
       const voice = selectedJarvisVoice;
-      const lang = voice?.lang || "es-ES";
+      speech.voice = voice || null;
+      speech.lang = voice?.lang || "es-ES";
+      speech.rate = jarvisVoiceSettings.rate || 0.96;
+      speech.pitch = jarvisVoiceSettings.pitch || 1.0;
+      speech.onstart = () => reactor?.classList.add("is-speaking");
+      speech.onend = () => reactor?.classList.remove("is-speaking");
+      speech.onerror = () => reactor?.classList.remove("is-speaking");
 
-      // Separar por frases permite que el navegador respete mejor la entonación y las pausas.
-      const phrases = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
-      const queue = phrases.map(part => part.trim()).filter(Boolean);
-      let index = 0;
-
-      const speakNext = () => {
-        if (index >= queue.length) {
-          reactor?.classList.remove("is-speaking");
-          return;
-        }
-        const speech = new SpeechSynthesisUtterance(queue[index++]);
-        if (voice) speech.voice = voice;
-        speech.lang = lang;
-        speech.rate = jarvisVoiceSettings.rate || 0.96;
-        speech.pitch = jarvisVoiceSettings.pitch || 1.0;
-        speech.onstart = () => reactor?.classList.add("is-speaking");
-        speech.onend = () => {
-          if (index < queue.length) window.setTimeout(speakNext, 150);
-          else reactor?.classList.remove("is-speaking");
-        };
-        speech.onerror = () => {
-          reactor?.classList.remove("is-speaking");
-          if (index < queue.length) speakNext();
-        };
-        window.speechSynthesis.speak(speech);
-      };
-      speakNext();
+      synth.speak(speech);
+      // Algunos navegadores dejan la síntesis pausada tras cancelar una locución anterior.
+      if (synth.paused) synth.resume();
     }
 
     async function enterApp(user) {
