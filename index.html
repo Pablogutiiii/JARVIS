@@ -85,6 +85,13 @@
     .memory-actions{display:flex;gap:5px;flex-shrink:0}
     .memory-actions button{padding:6px 8px;font-size:11px}
     .memory-empty{color:#9fc2d1;font-size:13px;padding:16px;text-align:center}
+    .settings-section-title{margin:22px 0 8px;padding-bottom:7px;border-bottom:1px solid #16465d;color:#63cce8;font-size:11px;letter-spacing:2px}
+    .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 10px;margin:7px 0;border:1px solid #16465d;border-radius:10px;background:rgba(0,15,30,.72);cursor:pointer}
+    .setting-copy{display:flex;flex-direction:column;gap:4px;color:#eafaff;font-size:13px}
+    .setting-copy small{color:#8eafbf;font-size:11px;line-height:1.4}
+    .setting-row input{width:19px;height:19px;flex:0 0 19px;accent-color:#00cfff;cursor:pointer}
+    body.no-reactor-motion .orb{animation:none!important}
+    body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
   </style>
 </head>
@@ -104,6 +111,7 @@
       <div class="side-label">HISTORIAL</div>
       <div class="history-list" id="historyList"></div>
       <div class="account">
+        <button id="openSettings" type="button">⚙ Ajustes</button>
         <div id="accountEmail">No has iniciado sesión</div>
         <button id="logout">Cerrar sesión</button>
       </div>
@@ -113,7 +121,7 @@
       <div class="topbar">
         <div class="topbar-left">
           <div class="status" id="status">SISTEMA INICIADO</div>
-          <button id="openVoiceSettings" type="button" title="Configurar voz" style="padding:7px 10px">⚙ Voz</button>
+          
         </div>
         <div class="topbar-brand" id="topbarBrand"></div>
         <div class="status" id="syncStatus">NUBE: CONECTANDO</div>
@@ -179,12 +187,13 @@
     </div>
   </div>
 
-  <div class="memory-modal hidden-view" id="voiceModal" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
+  <div class="memory-modal hidden-view" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="memory-card">
       <div class="memory-head">
-        <div><h2 id="voiceTitle">Voz de JARVIS</h2><p>Elige una voz disponible en este dispositivo y ajusta cómo habla.</p></div>
-        <button id="closeVoiceSettings" type="button" aria-label="Cerrar">✕</button>
+        <div><h2 id="settingsTitle">Ajustes de JARVIS</h2><p>Personaliza cómo se ve, cómo habla y cómo se comporta tu asistente.</p></div>
+        <button id="closeSettings" type="button" aria-label="Cerrar">✕</button>
       </div>
+      <div class="settings-section-title">VOZ</div>
       <label for="voiceSelect" style="display:block;margin:14px 0 7px;color:#bfeeff">Voz disponible</label>
       <select id="voiceSelect" style="width:100%;padding:12px;border:1px solid #087caa;border-radius:9px;background:#061827;color:#eafaff">
         <option value="">Cargando voces...</option>
@@ -199,6 +208,15 @@
         <button id="saveVoiceSettings" type="button">Guardar ajustes</button>
       </div>
       <p id="voiceStatus" class="small" aria-live="polite"></p>
+      <div class="settings-section-title">COMPORTAMIENTO</div>
+      <label class="setting-row"><span class="setting-copy"><strong>Leer respuestas en voz alta</strong><small>JARVIS hablará después de responder.</small></span><input id="settingSpeakReplies" type="checkbox" checked></label>
+      <label class="setting-row"><span class="setting-copy"><strong>Enviar con Enter</strong><small>Envía el mensaje al pulsar Enter.</small></span><input id="settingEnterToSend" type="checkbox" checked></label>
+      <div class="settings-section-title">APARIENCIA</div>
+      <label class="setting-row"><span class="setting-copy"><strong>Animaciones del reactor</strong><small>Activa los efectos de movimiento y pulso.</small></span><input id="settingReactorAnimations" type="checkbox" checked></label>
+      <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap">
+        <button id="resetSettings" type="button">Restablecer ajustes</button>
+      </div>
+      <p id="generalSettingsStatus" class="small" aria-live="polite"></p>
     </div>
   </div>
 
@@ -658,6 +676,38 @@
     let selectedJarvisVoice = null;
     let availableJarvisVoices = [];
     const VOICE_SETTINGS_KEY = "jarvisVoiceSettings";
+    const GENERAL_SETTINGS_KEY = "jarvisGeneralSettings";
+    let generalSettings = { speakReplies:true, enterToSend:true, reactorAnimations:true };
+    try {
+      const savedGeneralSettings = JSON.parse(localStorage.getItem(GENERAL_SETTINGS_KEY) || "{}");
+      generalSettings = {
+        speakReplies: savedGeneralSettings.speakReplies !== false,
+        enterToSend: savedGeneralSettings.enterToSend !== false,
+        reactorAnimations: savedGeneralSettings.reactorAnimations !== false
+      };
+    } catch (_) {}
+
+    function applyGeneralSettings() {
+      const speak = document.getElementById("settingSpeakReplies");
+      const enter = document.getElementById("settingEnterToSend");
+      const animations = document.getElementById("settingReactorAnimations");
+      if (speak) speak.checked = generalSettings.speakReplies;
+      if (enter) enter.checked = generalSettings.enterToSend;
+      if (animations) animations.checked = generalSettings.reactorAnimations;
+      document.body.classList.toggle("no-reactor-motion", !generalSettings.reactorAnimations);
+    }
+
+    function saveGeneralSettings() {
+      generalSettings = {
+        speakReplies: document.getElementById("settingSpeakReplies").checked,
+        enterToSend: document.getElementById("settingEnterToSend").checked,
+        reactorAnimations: document.getElementById("settingReactorAnimations").checked
+      };
+      try { localStorage.setItem(GENERAL_SETTINGS_KEY, JSON.stringify(generalSettings)); } catch (_) {}
+      applyGeneralSettings();
+      document.getElementById("generalSettingsStatus").textContent = "Preferencias guardadas en este dispositivo.";
+    }
+
     let jarvisVoiceSettings = { voiceURI:"", rate:0.96, pitch:0.82 };
 
     try {
@@ -702,7 +752,10 @@
     function applySelectedVoice() {
       const select = document.getElementById("voiceSelect");
       const wanted = select?.value || jarvisVoiceSettings.voiceURI;
-      selectedJarvisVoice = availableJarvisVoices.find(voice => (voice.voiceURI || voice.name) === wanted) || null;
+      selectedJarvisVoice = availableJarvisVoices.find(voice => (voice.voiceURI || voice.name) === wanted)
+        || availableJarvisVoices.find(voice => /^es(-|_)/i.test(voice.lang || ""))
+        || availableJarvisVoices[0]
+        || null;
     }
 
     function updateVoiceSettingLabels() {
@@ -724,17 +777,20 @@
       document.getElementById("voiceStatus").textContent = "Ajustes guardados. JARVIS utilizará esta voz.";
     }
 
-    function openVoiceSettings() {
-      document.getElementById("voiceModal").classList.remove("hidden-view");
+    function openSettings() {
+      document.getElementById("settingsModal").classList.remove("hidden-view");
       loadJarvisVoices();
       document.getElementById("voiceRate").value = jarvisVoiceSettings.rate;
       document.getElementById("voicePitch").value = jarvisVoiceSettings.pitch;
       updateVoiceSettingLabels();
       document.getElementById("voiceStatus").textContent = "";
+      document.getElementById("generalSettingsStatus").textContent = "";
+      applyGeneralSettings();
     }
 
     function speak(text) {
       const reactor = document.querySelector(".reactor");
+      if (!generalSettings.speakReplies) return;
       if (!("speechSynthesis" in window)) return;
       const clean = cleanTextForSpeech(text);
       if (!clean) return;
@@ -839,22 +895,40 @@
     document.getElementById("toggleSidebar").addEventListener("click", toggleSidebar);
     document.getElementById("send").addEventListener("click", () => sendMessage(messageInput.value));
     messageInput.addEventListener("keydown", event => {
-      if (event.key === "Enter") { event.preventDefault(); sendMessage(messageInput.value); }
+      if (event.key === "Enter" && generalSettings.enterToSend) { event.preventDefault(); sendMessage(messageInput.value); }
     });
-    document.getElementById("openVoiceSettings").addEventListener("click", openVoiceSettings);
-    document.getElementById("closeVoiceSettings").addEventListener("click", () => document.getElementById("voiceModal").classList.add("hidden-view"));
-    document.getElementById("voiceModal").addEventListener("click", event => {
+    document.getElementById("openSettings").addEventListener("click", openSettings);
+    document.getElementById("closeSettings").addEventListener("click", () => document.getElementById("settingsModal").classList.add("hidden-view"));
+    document.getElementById("settingsModal").addEventListener("click", event => {
       if (event.target.id === "voiceModal") event.currentTarget.classList.add("hidden-view");
     });
     document.getElementById("voiceSelect").addEventListener("change", applySelectedVoice);
     document.getElementById("voiceRate").addEventListener("input", updateVoiceSettingLabels);
     document.getElementById("voicePitch").addEventListener("input", updateVoiceSettingLabels);
-    document.getElementById("saveVoiceSettings").addEventListener("click", saveVoiceSettings);
+    document.getElementById("saveVoiceSettings").addEventListener("click", () => {
+      saveVoiceSettings();
+      saveGeneralSettings();
+    });
+    ["settingSpeakReplies","settingEnterToSend","settingReactorAnimations"].forEach(id => {
+      document.getElementById(id).addEventListener("change", saveGeneralSettings);
+    });
+    document.getElementById("resetSettings").addEventListener("click", () => {
+      jarvisVoiceSettings = { voiceURI:"", rate:0.96, pitch:0.82 };
+      generalSettings = { speakReplies:true, enterToSend:true, reactorAnimations:true };
+      try {
+        localStorage.removeItem(VOICE_SETTINGS_KEY);
+        localStorage.removeItem(GENERAL_SETTINGS_KEY);
+      } catch (_) {}
+      openSettings();
+      document.getElementById("voiceStatus").textContent = "Voz restablecida a los valores iniciales.";
+      document.getElementById("generalSettingsStatus").textContent = "Todos los ajustes se han restablecido.";
+    });
     document.getElementById("testVoice").addEventListener("click", () => {
       saveVoiceSettings();
       window.speechSynthesis?.cancel();
       speak("Hola. Soy JARVIS. Esta es la voz que utilizaré a partir de ahora.");
     });
+    applyGeneralSettings();
     if ("speechSynthesis" in window) {
       loadJarvisVoices();
       window.speechSynthesis.addEventListener?.("voiceschanged", loadJarvisVoices);
