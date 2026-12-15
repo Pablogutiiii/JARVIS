@@ -448,7 +448,7 @@
       if (!response.ok) throw new Error("Servicio de memoria no disponible");
       const data = await response.json();
       const raw = String(data.response || data.answer || data.reply || "").trim();
-      const match = raw.match(/\\{[\\s\\S]*\\}/);
+      const match = raw.match(/\{[\s\S]*\}/);
       if (!match) return;
       let parsed; try { parsed = JSON.parse(match[0]); } catch (_) { return; }
       if (!Array.isArray(parsed.memories) || !parsed.memories.length) return;
