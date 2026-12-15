@@ -195,7 +195,7 @@
     /* LED solo en los bordes de componentes; el texto queda limpio, sin recuadros ni brillo. */
     .sidebar,.panel,.bubble,.auth-card,.memory-card,.memory-item,.guide-item,
     .setting-row,.composer input,.composer button,.auth-card input,.password-wrap,
-    .theme-select,.project-filter,.history-item,.account,
+    .theme-select,.account,
     .auth-buttons button,.memory-actions button,
     #addMemory,#closeMemories,#closeSettings,#send,#mic,#stop,#newChat,
     #newProject,#logout,#openSettings,#toggleSidebar,#signIn,#signUp,#togglePassword{
@@ -217,13 +217,36 @@
       box-shadow:0 0 9px var(--led-soft,rgba(0,207,255,.3)),
                  inset 0 0 5px var(--led-soft,rgba(0,207,255,.14))!important;
     }
-    button:hover,.history-item:hover,.history-item.active,
+    button:hover,
     .composer input:focus,.auth-card input:focus,.project-filter:focus,.theme-select:focus{
       box-shadow:0 0 12px var(--led-soft,rgba(0,207,255,.42)),
                  inset 0 0 5px var(--led-soft,rgba(0,207,255,.2))!important;
     }
     body[data-theme="light"]{--led:#5594cf;--led-soft:rgba(65,125,185,.24)}
     body[data-theme="neutral"]{--led:#aab8ca;--led-soft:rgba(170,184,202,.25)}
+
+    /* Historial: conservar el aspecto original, sin contorno LED añadido. */
+    .project-filter{
+      border:1px solid #087caa!important;
+      box-shadow:none!important;
+      background:#061827;
+      color:#d9f8ff;
+    }
+    .history-item{
+      border:1px solid transparent!important;
+      box-shadow:none!important;
+      background:transparent;
+      color:#c9eaf4;
+    }
+    .history-item.active{
+      border-color:#087caa!important;
+      background:#06334b;
+      color:#00eaff;
+      box-shadow:none!important;
+    }
+    .history-item:hover{
+      box-shadow:none!important;
+    }
 
     body.no-reactor-motion .orb{animation:none!important}
     body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
