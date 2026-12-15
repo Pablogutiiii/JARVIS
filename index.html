@@ -16,7 +16,12 @@
     .app{display:flex;height:100vh;min-height:520px;overflow:hidden}
     .sidebar{width:285px;flex-shrink:0;background:rgba(0,12,24,.96);border-right:1px solid #087caa;display:flex;flex-direction:column;padding:15px;gap:12px;transition:width .2s,padding .2s;overflow:hidden}
     .sidebar.hidden{width:0;padding:15px 0;border:0}
-    .brand{font-size:20px;letter-spacing:4px;text-align:center;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
+    .sidebar.wide{width:360px}
+    .sidebar.narrow{width:230px}
+    .sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+    .brand{font-size:18px;letter-spacing:3px;text-align:center;padding:8px 0;text-shadow:0 0 14px #00bfff;white-space:nowrap;flex:1}
+    .sidebar-controls{display:flex;gap:4px;flex-shrink:0}
+    .sidebar-controls button{width:30px;height:30px;padding:0;font-size:17px;display:flex;align-items:center;justify-content:center}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .side-actions button{font-size:13px;padding:10px 5px}
     .project-filter{width:100%;padding:10px;border:1px solid #087caa;border-radius:8px;background:#061827;color:#d9f8ff}
@@ -72,13 +77,20 @@
     .auth-buttons button{flex:1}
     .auth-message{min-height:35px;color:#00ff9d;font-size:13px;margin-top:12px}
     .hidden-view{display:none!important}
-    @media(max-width:700px){.sidebar{position:fixed;z-index:3;top:0;bottom:0;left:0;width:280px;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0}.main{padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
+    @media(max-width:700px){.sidebar{position:fixed;z-index:3;top:0;bottom:0;left:0;width:280px;box-shadow:8px 0 30px #0008}.sidebar.wide{width:320px}.sidebar.narrow{width:230px}.sidebar.hidden{width:0}.main{padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
   </style>
 </head>
 <body>
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <div class="brand">J.A.R.V.I.S.</div>
+      <div class="sidebar-head">
+        <div class="brand">J.A.R.V.I.S.</div>
+        <div class="sidebar-controls">
+          <button id="sidebarNarrow" title="Encoger barra" aria-label="Encoger barra">−</button>
+          <button id="sidebarWide" title="Ensanchar barra" aria-label="Ensanchar barra">＋</button>
+          <button id="hideSidebar" title="Esconder barra" aria-label="Esconder barra">‹</button>
+        </div>
+      </div>
       <div class="side-actions">
         <button id="newChat">＋ Nuevo chat</button>
         <button id="newProject">＋ Proyecto</button>
@@ -567,7 +579,18 @@
     document.getElementById("newChat").addEventListener("click", startNewChat);
     document.getElementById("newProject").addEventListener("click", createProject);
     projectFilter.addEventListener("change", renderHistory);
-    document.getElementById("toggleSidebar").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("hidden"));
+    const sidebar = document.getElementById("sidebar");
+    const toggleSidebar = () => sidebar.classList.toggle("hidden");
+    document.getElementById("toggleSidebar").addEventListener("click", toggleSidebar);
+    document.getElementById("hideSidebar").addEventListener("click", () => sidebar.classList.add("hidden"));
+    document.getElementById("sidebarWide").addEventListener("click", () => {
+      sidebar.classList.remove("narrow");
+      sidebar.classList.add("wide");
+    });
+    document.getElementById("sidebarNarrow").addEventListener("click", () => {
+      sidebar.classList.remove("wide");
+      sidebar.classList.add("narrow");
+    });
     document.getElementById("send").addEventListener("click", () => sendMessage(messageInput.value));
     messageInput.addEventListener("keydown", event => {
       if (event.key === "Enter") { event.preventDefault(); sendMessage(messageInput.value); }
