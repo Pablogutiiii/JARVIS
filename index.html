@@ -559,6 +559,22 @@
       renderHistory();
     }
 
+    function getJarvisGreeting(text) {
+      const normalized = String(text || "")
+        .toLocaleLowerCase("es-ES")
+        .normalize("NFD")
+        .replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[¿?¡!.,;:]/g, "")
+        .trim()
+        .replace(/\\s+/g, " ");
+      if (!/^(hola|hola jarvis)$/.test(normalized)) return null;
+
+      const hour = new Date().getHours();
+      if (hour >= 5 && hour < 12) return "Buenos días, señor. ¿En qué puedo ayudarle?";
+      if (hour >= 12 && hour < 20) return "Buenas tardes, señor. ¿En qué puedo ayudarle?";
+      return "Buenas noches, señor. ¿En qué puedo ayudarle?";
+    }
+
     async function sendMessage(text) {
       if (!text.trim() || !currentUser) return;
       const isNewConversation = !currentConversationId;
@@ -579,16 +595,22 @@
         const memoryContext = relevantMemories.length
           ? "\\n\\nCONTEXTO RECORDADO SOBRE EL USUARIO Y SUS PROYECTOS (úsalo solo si es relevante):\\n" + relevantMemories.map(item => "- " + item.content).join("\\n")
           : "";
-        const result = await fetch(API_URL, {
-          method:"POST",
-          headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({message:formatRule + memoryContext + "\\n\\nConsulta del usuario: " + clean,searchQuery:clean,history})
-        });
-        if (!result.ok) throw new Error("Error del servidor: " + result.status);
-        const data = await result.json();
-        const rawAnswer = data.response || data.answer;
-        if (!rawAnswer) throw new Error("El servidor no ha devuelto una respuesta.");
-        const answer = cleanAssistantResponse(rawAnswer);
+        const greeting = getJarvisGreeting(clean);
+        let answer;
+        if (greeting) {
+          answer = greeting;
+        } else {
+          const result = await fetch(API_URL, {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({message:formatRule + memoryContext + "\\n\\nConsulta del usuario: " + clean,searchQuery:clean,history})
+          });
+          if (!result.ok) throw new Error("Error del servidor: " + result.status);
+          const data = await result.json();
+          const rawAnswer = data.response || data.answer;
+          if (!rawAnswer) throw new Error("El servidor no ha devuelto una respuesta.");
+          answer = cleanAssistantResponse(rawAnswer);
+        }
         addBubble("assistant", answer);
         await saveMessage("assistant", answer);
         history.push({role:"user",content:clean},{role:"assistant",content:answer});
