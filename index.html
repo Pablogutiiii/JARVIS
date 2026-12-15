@@ -356,8 +356,21 @@
       }
     }
 
-    async function generateConversationTitle(firstMessage, assistantReply) {
-      const promptText = "Crea un título breve y claro en español para esta conversación. Debe describir el tema principal, no ser una frase completa, tener entre 3 y 7 palabras y un máximo de 50 caracteres. Devuelve únicamente el título, sin comillas ni explicaciones.\nMensaje del usuario: " + firstMessage + "\nRespuesta de JARVIS: " + assistantReply;
+    async function generateConversationTitle(messagesForTitle) {
+      const transcript = messagesForTitle
+        .map(item => (item.role === "user" ? "USUARIO: " : "JARVIS: ") + item.content)
+        .join("\n");
+      const promptText = [
+        "Eres el encargado de poner títulos a las conversaciones de JARVIS.",
+        "Lee el intercambio completo y detecta el asunto o proyecto principal del que trata la conversación.",
+        "El título debe describir el TEMA GENERAL, no copiar, resumir literalmente ni reformular el primer mensaje del usuario.",
+        "Si el usuario empieza con una pregunta genérica, usa el contexto de la respuesta de JARVIS para identificar de qué va realmente la conversación.",
+        "Ejemplo: si el intercambio trata de crear y configurar un asistente personal llamado JARVIS, el título adecuado sería Programar un JARVIS, aunque el primer mensaje sea una pregunta como por dónde empezar.",
+        "Escribe un título breve, natural y concreto, de 2 a 6 palabras y máximo 50 caracteres.",
+        "Devuelve únicamente el título, sin comillas, etiquetas ni explicaciones.",
+        "CONVERSACIÓN COMPLETA:",
+        transcript
+      ].join("\n");
       const response = await fetch(API_URL, {
         method:"POST",
         headers:{"Content-Type":"application/json"},
@@ -366,7 +379,11 @@
       if (!response.ok) throw new Error("No se pudo generar el título");
       const data = await response.json();
       const raw = String(data.response || data.answer || data.reply || "").trim();
-      const title = raw.split("\n")[0].replace(/^["'“”]+|["'“”]+$/g,"").replace(/^[#*\s]+|[*\s]+$/g,"").trim().slice(0,50);
+      const title = raw.split("\n")[0]
+        .replace(/^["'“”]+|["'“”]+$/g,"")
+        .replace(/^(título|titulo)\s*:\s*/i,"")
+        .replace(/^[#*\s]+|[*\s]+$/g,"")
+        .trim().slice(0,50);
       if (!title) return;
       const {error} = await db.from("conversations").update({title}).eq("id",currentConversationId);
       if (error) throw error;
@@ -376,7 +393,7 @@
     }
 
     async function createConversation(firstMessage) {
-      const title = (firstMessage || "Nuevo chat").trim().slice(0,  fifty());
+      const title = "Nueva conversación";
       const { data, error } = await db.from("conversations").insert({
         user_id: currentUser.id,
         project_id: currentProjectId,
@@ -532,16 +549,13 @@
         const answer = cleanAssistantResponse(rawAnswer);
         addBubble("assistant", answer);
         await saveMessage("assistant", answer);
+        history.push({role:"user",content:clean},{role:"assistant",content:answer});
+        if (history.length > 20) history = history.slice(-20);
         if (isNewConversation) {
-          try { await generateConversationTitle(clean, answer); }
+          try { await generateConversationTitle(history); }
           catch (error) { console.warn("No se pudo generar el título de la conversación", error); }
         }
         extractMemories(clean, answer).catch(error => console.warn("No se pudo actualizar la memoria", error));
-        history.push({role:"user",content:clean},{role:"assistant",content:answer});
-        if (history.length > 20) history = history.slice(-20);
-        const conv = conversations.find(c => c.id === currentConversationId);
-        if (conv && conv.title === "Nuevo chat") conv.title = clean.slice(0,50);
-        else if (conv && conversations.length && conv.title === clean.slice(0,50)) {}
         await loadConversations();
         renderHistory();
         setStatus("JARVIS ACTIVO");
