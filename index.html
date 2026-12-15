@@ -20,6 +20,7 @@
     .brand{font-size:20px;letter-spacing:4px;text-align:center;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .side-actions button{font-size:13px;padding:10px 5px}
+    #openMemories{grid-column:1/-1}
     .project-filter{width:100%;padding:10px;border:1px solid #087caa;border-radius:8px;background:#061827;color:#d9f8ff}
     .side-label{font-size:11px;letter-spacing:2px;color:#7295a8;margin:7px 3px 0}
     .history-list{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:5px}
@@ -73,6 +74,17 @@
     .auth-buttons button{flex:1}
     .auth-message{min-height:35px;color:#00ff9d;font-size:13px;margin-top:12px}
     .hidden-view{display:none!important}
+    .memory-modal{position:fixed;inset:0;z-index:1200;background:rgba(0,5,12,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+    .memory-card{width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:20px;border:1px solid #087caa;border-radius:16px;background:#041625;box-shadow:0 0 35px #006b9c66}
+    .memory-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .memory-head h2{margin:0 0 6px;font-size:20px}
+    .memory-head p{margin:0;color:#9fc2d1;font-size:12px;line-height:1.4}
+    .memory-list{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+    .memory-item{display:flex;align-items:flex-start;gap:8px;padding:11px;border:1px solid #16465d;border-radius:10px;background:rgba(0,15,30,.8)}
+    .memory-content{flex:1;min-width:0;color:#eafaff;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+    .memory-actions{display:flex;gap:5px;flex-shrink:0}
+    .memory-actions button{padding:6px 8px;font-size:11px}
+    .memory-empty{color:#9fc2d1;font-size:13px;padding:16px;text-align:center}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
   </style>
 </head>
@@ -83,6 +95,7 @@
       <div class="side-actions">
         <button id="newChat">＋ Nuevo chat</button>
         <button id="newProject">＋ Proyecto</button>
+        <button id="openMemories">🧠 Memoria</button>
       </div>
       <select class="project-filter" id="projectFilter" aria-label="Filtrar por proyecto">
         <option value="all">Todos los chats</option>
@@ -154,6 +167,18 @@
     </main>
   </div>
 
+  <div class="memory-modal hidden-view" id="memoryModal" role="dialog" aria-modal="true" aria-labelledby="memoryTitle">
+    <div class="memory-card">
+      <div class="memory-head">
+        <div><h2 id="memoryTitle">Memoria de JARVIS</h2><p>Recuerdos guardados automáticamente y datos que puedes gestionar</p></div>
+        <button id="closeMemories" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <button id="addMemory" type="button">＋ Añadir recuerdo</button>
+      <div id="memoryList" class="memory-list"></div>
+      <div class="small">JARVIS solo debe guardar información útil y no sensible. Puedes editar o borrar cualquier recuerdo.</div>
+    </div>
+  </div>
+
   <div class="auth-screen" id="authScreen">
     <div class="auth-card">
       <h2>J.A.R.V.I.S.</h2>
@@ -217,6 +242,7 @@
     let history = [];
     let projects = [];
     let conversations = [];
+    let memories = [];
 
     function setStatus(text) { statusBox.textContent = text; }
 
@@ -358,6 +384,83 @@
       await db.from("conversations").update({updated_at:new Date().toISOString()}).eq("id", currentConversationId);
     }
 
+    async function loadMemories() {
+      const {data,error} = await db.from("memories").select("id,memory_key,content,updated_at").order("updated_at",{ascending:false}).limit(60);
+      if (error) throw error;
+      memories = data || [];
+    }
+    function openMemories() { renderMemories(); document.getElementById("memoryModal").classList.remove("hidden-view"); }
+    function closeMemories() { document.getElementById("memoryModal").classList.add("hidden-view"); }
+    function renderMemories() {
+      const list = document.getElementById("memoryList");
+      list.replaceChildren();
+      if (!memories.length) {
+        const empty = document.createElement("div"); empty.className = "memory-empty";
+        empty.textContent = "Todavía no hay recuerdos guardados"; list.appendChild(empty); return;
+      }
+      memories.forEach(item => {
+        const row = document.createElement("div"); row.className = "memory-item";
+        const content = document.createElement("div"); content.className = "memory-content"; content.textContent = item.content;
+        const actions = document.createElement("div"); actions.className = "memory-actions";
+        const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "Editar"; edit.addEventListener("click", () => editMemory(item));
+        const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Borrar"; remove.addEventListener("click", () => deleteMemory(item));
+        actions.append(edit,remove); row.append(content,actions); list.appendChild(row);
+      });
+    }
+    async function addManualMemory() {
+      const content = prompt("¿Qué quieres que JARVIS recuerde?");
+      if (!content?.trim()) return;
+      const {error} = await db.from("memories").insert({user_id:currentUser.id,memory_key:"manual_" + crypto.randomUUID(),content:content.trim().slice(0,1000)});
+      if (error) { alert("No se pudo guardar el recuerdo: " + error.message); return; }
+      await loadMemories(); renderMemories();
+    }
+    async function editMemory(item) {
+      const content = prompt("Edita este recuerdo",item.content);
+      if (content === null || !content.trim()) return;
+      const {error} = await db.from("memories").update({content:content.trim().slice(0,1000),updated_at:new Date().toISOString()}).eq("id",item.id);
+      if (error) { alert("No se pudo actualizar el recuerdo: " + error.message); return; }
+      await loadMemories(); renderMemories();
+    }
+    async function deleteMemory(item) {
+      if (!confirm("¿Quieres borrar este recuerdo?")) return;
+      const {error} = await db.from("memories").delete().eq("id",item.id);
+      if (error) { alert("No se pudo borrar el recuerdo: " + error.message); return; }
+      await loadMemories(); renderMemories();
+    }
+    async function extractMemories(userMessage, assistantReply) {
+      if (!currentUser || userMessage.length < 8) return;
+      const userId = currentUser.id;
+      const scope = currentProjectId ? "project_" + currentProjectId + "_" : "global_";
+      const existing = memories.filter(item => item.memory_key.startsWith(scope)).map(item => ({key:item.memory_key.slice(scope.length),content:item.content}));
+      const promptText = [
+        "Eres el módulo de memoria de JARVIS. Analiza el mensaje del usuario y decide si contiene información útil para futuras conversaciones.",
+        "Extrae únicamente datos explícitos que el propio usuario haya dicho. No conviertas suposiciones del asistente en hechos.",
+        "Prioriza preferencias estables, objetivos, proyectos en curso, decisiones y formas de trabajar. No guardes preguntas puntuales, datos pasajeros ni respuestas de ejercicios.",
+        "PROHIBIDO guardar información sensible o íntima: salud, lesiones, estado emocional, religión, política, etnia, orientación sexual, vida sexual, datos financieros privados, contraseñas, claves, direcciones, teléfonos, documentos de identidad o datos de terceros.",
+        "No guardes datos de menores como fecha de nacimiento, ubicación precisa o información de contacto. Si no hay nada útil, devuelve una lista vacía.",
+        "No dupliques recuerdos existentes. Si un dato actualiza o corrige uno anterior, devuelve la misma key para reemplazarlo.",
+        "Devuelve SOLO JSON válido con este formato: {\"memories\":[{\"key\":\"clave_corta\",\"content\":\"recuerdo claro en español\"}]}. Máximo 3 recuerdos. Keys estables, minúsculas, sin espacios, máximo 60 caracteres. Contenido máximo 250 caracteres.",
+        "Recuerdos existentes: " + JSON.stringify(existing),
+        "Mensaje del usuario: " + userMessage,
+        "Respuesta de JARVIS (solo contexto, no fuente de hechos): " + assistantReply
+      ].join("\\n");
+      const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:promptText,history:[]})});
+      if (!response.ok) throw new Error("Servicio de memoria no disponible");
+      const data = await response.json();
+      const raw = String(data.response || data.answer || data.reply || "").trim();
+      const match = raw.match(/\\{[\\s\\S]*\\}/);
+      if (!match) return;
+      let parsed; try { parsed = JSON.parse(match[0]); } catch (_) { return; }
+      if (!Array.isArray(parsed.memories) || !parsed.memories.length) return;
+      const rows = parsed.memories.slice(0,3).filter(item => item && typeof item.key === "string" && typeof item.content === "string" && /^[a-z0-9_]{1,60}$/i.test(item.key) && item.content.trim().length > 0).map(item => ({
+        user_id:userId,memory_key:scope + item.key.toLowerCase(),content:item.content.trim().slice(0,250),updated_at:new Date().toISOString()
+      }));
+      if (!rows.length) return;
+      const {error} = await db.from("memories").upsert(rows,{onConflict:"user_id,memory_key"});
+      if (error) throw error;
+      if (currentUser?.id === userId) { await loadMemories(); if (!document.getElementById("memoryModal").classList.contains("hidden-view")) renderMemories(); }
+    }
+
     async function startNewChat() {
       currentConversationId = null;
       currentProjectId = projectFilter.value !== "all" && projectFilter.value !== "none" ? projectFilter.value : null;
@@ -391,10 +494,17 @@
         if (!currentConversationId) await createConversation(clean);
         await saveMessage("user", clean);
         const formatRule = "Responde siempre en texto sencillo y natural. No uses Markdown, títulos, encabezados, listas con guiones, tablas, negritas, cursivas, asteriscos, almohadillas, barras ni adornos. Evita los signos de puntuación y los símbolos. Escribe frases normales y separa las ideas con saltos de línea si hace falta. Usa únicamente los signos que sean imprescindibles para evitar confusiones, como los de una pregunta o los operadores de una operación matemática. No expliques estas instrucciones.";
+        const relevantMemories = memories.filter(item =>
+          item.memory_key.startsWith("global_") ||
+          (currentProjectId && item.memory_key.startsWith("project_" + currentProjectId + "_"))
+        );
+        const memoryContext = relevantMemories.length
+          ? "\\n\\nCONTEXTO RECORDADO SOBRE EL USUARIO Y SUS PROYECTOS (úsalo solo si es relevante):\\n" + relevantMemories.map(item => "- " + item.content).join("\\n")
+          : "";
         const result = await fetch(API_URL, {
           method:"POST",
           headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({message:formatRule + "\\n\\nConsulta del usuario: " + clean,history})
+          body:JSON.stringify({message:formatRule + memoryContext + "\\n\\nConsulta del usuario: " + clean,history})
         });
         if (!result.ok) throw new Error("Error del servidor: " + result.status);
         const data = await result.json();
@@ -403,6 +513,7 @@
         const answer = cleanAssistantResponse(rawAnswer);
         addBubble("assistant", answer);
         await saveMessage("assistant", answer);
+        extractMemories(clean, answer).catch(error => console.warn("No se pudo actualizar la memoria", error));
         history.push({role:"user",content:clean},{role:"assistant",content:answer});
         if (history.length > 20) history = history.slice(-20);
         const conv = conversations.find(c => c.id === currentConversationId);
@@ -505,6 +616,7 @@
       try {
         await loadProjects();
         await loadConversations();
+        await loadMemories();
         await startNewChat();
       } catch (error) {
         syncStatus.textContent = "ERROR DE SINCRONIZACIÓN";
@@ -567,6 +679,12 @@
 
     document.getElementById("newChat").addEventListener("click", startNewChat);
     document.getElementById("newProject").addEventListener("click", createProject);
+    document.getElementById("openMemories").addEventListener("click", openMemories);
+    document.getElementById("closeMemories").addEventListener("click", closeMemories);
+    document.getElementById("memoryModal").addEventListener("click", event => {
+      if (event.target.id === "memoryModal") closeMemories();
+    });
+    document.getElementById("addMemory").addEventListener("click", addManualMemory);
     projectFilter.addEventListener("change", renderHistory);
     const sidebar = document.getElementById("sidebar");
     const toggleSidebar = () => sidebar.classList.toggle("hidden");
