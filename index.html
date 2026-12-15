@@ -1229,13 +1229,21 @@
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.lang = "es-ES";
-      recognition.continuous = false;
+      recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
       let isListening = false;
+      let stopRequestedByUser = false;
       let finalTranscript = "";
       let recognitionHadError = false;
+      let recognitionStarted = false;
+      let vadStream = null;
+      let vadContext = null;
+      let vadFrame = 0;
+      let silenceStartedAt = 0;
+      let voiceDetected = false;
+      let lastSpeechAt = 0;
 
       function resetMicrophoneButton() {
         isListening = false;
@@ -1244,9 +1252,83 @@
         micButton.title = "Hablar";
       }
 
+      function stopVoiceAnalysis() {
+        if (vadFrame) cancelAnimationFrame(vadFrame);
+        vadFrame = 0;
+        if (vadStream) vadStream.getTracks().forEach(track => track.stop());
+        vadStream = null;
+        if (vadContext) {
+          vadContext.close().catch(() => {});
+          vadContext = null;
+        }
+        silenceStartedAt = 0;
+        voiceDetected = false;
+      }
+
+      async function startVoiceAnalysis() {
+        if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
+          setStatus("ESCUCHANDO... (DETECCIÓN BÁSICA)");
+          return;
+        }
+        try {
+          // El analizador solo mide nivel de sonido; no guarda ni envía el audio.
+          vadStream = await navigator.mediaDevices.getUserMedia({ audio: {
+            echoCancellation: true, noiseSuppression: true, autoGainControl: true
+          }});
+          if (!isListening) {
+            stopVoiceAnalysis();
+            return;
+          }
+          vadContext = new AudioContext();
+          const source = vadContext.createMediaStreamSource(vadStream);
+          const analyser = vadContext.createAnalyser();
+          analyser.fftSize = 2048;
+          source.connect(analyser);
+          const samples = new Uint8Array(analyser.fftSize);
+
+          const analyse = () => {
+            if (!isListening || !vadContext) return;
+            analyser.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) {
+              const value = (samples[i] - 128) / 128;
+              sum += value * value;
+            }
+            const rms = Math.sqrt(sum / samples.length);
+            const now = performance.now();
+            // Umbral conservador para ignorar ruido ambiente y detectar voz normal.
+            if (rms > 0.022) {
+              voiceDetected = true;
+              lastSpeechAt = now;
+              silenceStartedAt = 0;
+            } else if (voiceDetected) {
+              if (!silenceStartedAt) silenceStartedAt = now;
+              // Un silencio sostenido indica que probablemente ha terminado la frase.
+              // Se espera 1,6 s para no cortar pausas normales al hablar.
+              if (now - silenceStartedAt >= 1600 && now - lastSpeechAt >= 1600) {
+                stopRequestedByUser = false;
+                isListening = false;
+                try { recognition.stop(); } catch (_) {}
+                stopVoiceAnalysis();
+                return;
+              }
+            }
+            vadFrame = requestAnimationFrame(analyse);
+          };
+          vadFrame = requestAnimationFrame(analyse);
+        } catch (error) {
+          console.warn("No se pudo iniciar el análisis de audio; continúa el reconocimiento normal:", error);
+          stopVoiceAnalysis();
+          setStatus("ESCUCHANDO... (DETECCIÓN BÁSICA)");
+        }
+      }
+
       micButton.addEventListener("click", () => {
         if (isListening) {
-          recognition.stop();
+          stopRequestedByUser = true;
+          isListening = false;
+          stopVoiceAnalysis();
+          try { recognition.stop(); } catch (_) {}
           return;
         }
 
@@ -1258,16 +1340,21 @@
         window.speechSynthesis?.cancel();
         finalTranscript = "";
         recognitionHadError = false;
+        stopRequestedByUser = false;
         messageInput.value = "";
         try {
           recognition.start();
+          recognitionStarted = true;
           isListening = true;
           micButton.classList.add("listening");
           micButton.textContent = "■";
           micButton.title = "Terminar dictado";
           setStatus("ESCUCHANDO...");
+          startVoiceAnalysis();
         } catch (error) {
+          recognitionStarted = false;
           resetMicrophoneButton();
+          stopVoiceAnalysis();
           setStatus("NO SE PUDO INICIAR EL MICRÓFONO");
           console.error("Error al iniciar el reconocimiento:", error);
         }
@@ -1301,18 +1388,35 @@
       };
 
       recognition.onend = () => {
+        recognitionStarted = false;
+        // Algunos navegadores cierran el reconocimiento aunque continuous esté activado.
+        // Si el usuario sigue hablando, se vuelve a abrir sin perder el texto acumulado.
+        if (isListening && !recognitionHadError && !stopRequestedByUser) {
+          try {
+            recognition.start();
+            recognitionStarted = true;
+            return;
+          } catch (error) {
+            console.warn("No se pudo reanudar el reconocimiento:", error);
+          }
+        }
+
         const spoken = finalTranscript.trim();
         resetMicrophoneButton();
+        stopVoiceAnalysis();
 
         if (spoken && !recognitionHadError) {
-          messageInput.value = spoken;
+          // Conserva la puntuación reconocida por el navegador y añade un cierre si falta.
+          const punctuated = /[.!?…]$/.test(spoken) ? spoken : spoken + ".";
+          messageInput.value = punctuated;
           setStatus("PROCESANDO DICTADO...");
-          sendMessage(spoken);
+          sendMessage(punctuated);
         } else if (!recognitionHadError) {
           messageInput.value = "";
           setStatus("NO SE HA DETECTADO NINGUNA FRASE");
         }
         finalTranscript = "";
+        stopRequestedByUser = false;
       };
     } else {
       micButton.disabled = true;
