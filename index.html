@@ -791,34 +791,43 @@
       document.getElementById("generalSettingsStatus").textContent = "Preferencias guardadas en este dispositivo.";
     }
 
-    let jarvisVoiceSettings = { voiceURI:"", rate:0.96, pitch:0.82 };
+    let jarvisVoiceSettings = { voiceURI:"", rate:0.96, pitch:1.0 };
 
     try {
       const savedVoiceSettings = JSON.parse(localStorage.getItem(VOICE_SETTINGS_KEY) || "{}");
       jarvisVoiceSettings = {
         voiceURI: typeof savedVoiceSettings.voiceURI === "string" ? savedVoiceSettings.voiceURI : "",
         rate: Number.isFinite(savedVoiceSettings.rate) ? savedVoiceSettings.rate : 0.96,
-        pitch: Number.isFinite(savedVoiceSettings.pitch) ? savedVoiceSettings.pitch : 0.82
+        pitch: Number.isFinite(savedVoiceSettings.pitch) ? savedVoiceSettings.pitch : 1.0
       };
     } catch (_) {}
+
+    function getBestSpanishVoice(voices) {
+      const spanish = voices.filter(voice => /^es(-|_)/i.test(voice.lang || ""));
+      if (!spanish.length) return voices[0] || null;
+      const score = voice => {
+        const name = (voice.name || "").toLowerCase();
+        let points = 0;
+        if (/es-es|español.*españa|spanish.*spain/.test((voice.lang + " " + name).toLowerCase())) points += 8;
+        if (/natural|neural|premium|enhanced/.test(name)) points += 12;
+        if (/google.*español|microsoft.*(elvira|alvaro|helena|pablo)/.test(name)) points += 7;
+        if (/compact|legacy|festival|eSpeak/i.test(name)) points -= 8;
+        if (voice.localService === false) points += 1;
+        return points;
+      };
+      return spanish.sort((a,b) => score(b) - score(a))[0];
+    }
 
     function loadJarvisVoices() {
       if (!("speechSynthesis" in window)) return;
       availableJarvisVoices = window.speechSynthesis.getVoices() || [];
       const savedVoice = availableJarvisVoices.find(voice => (voice.voiceURI || voice.name) === jarvisVoiceSettings.voiceURI);
-      selectedJarvisVoice = savedVoice || availableJarvisVoices.find(voice => /^es(-|_)/i.test(voice.lang || "")) || availableJarvisVoices[0] || null;
+      selectedJarvisVoice = savedVoice || getBestSpanishVoice(availableJarvisVoices);
       const select = document.getElementById("voiceSelect");
       if (!select) return;
       const previous = select.value || jarvisVoiceSettings.voiceURI;
       select.replaceChildren();
-      if (!availableJarvisVoices.length) {
-        const option = document.createElement("option");
-        option.value = "";
-        option.textContent = "No se han detectado voces";
-        select.appendChild(option);
-        document.getElementById("voiceHelp").textContent = "Chrome todavía no ha proporcionado voces. Prueba a abrir este ajuste de nuevo en unos segundos.";
-        return;
-      }
+      if (!availableJarvisVoices.length) return;
       availableJarvisVoices.forEach((voice, index) => {
         const option = document.createElement("option");
         option.value = voice.voiceURI || voice.name || String(index);
@@ -826,10 +835,9 @@
         select.appendChild(option);
       });
       const savedExists = availableJarvisVoices.some(voice => (voice.voiceURI || voice.name) === previous);
-      const spanish = availableJarvisVoices.find(voice => /^es(-|_)/i.test(voice.lang || ""));
-      select.value = savedExists ? previous : (spanish?.voiceURI || spanish?.name || availableJarvisVoices[0].voiceURI || availableJarvisVoices[0].name);
+      const preferred = getBestSpanishVoice(availableJarvisVoices);
+      select.value = savedExists ? previous : (preferred?.voiceURI || preferred?.name || availableJarvisVoices[0].voiceURI || availableJarvisVoices[0].name);
       applySelectedVoice();
-      document.getElementById("voiceHelp").textContent = availableJarvisVoices.length + " voces detectadas. Puedes elegir cualquiera de ellas.";
     }
 
     function applySelectedVoice() {
@@ -887,25 +895,42 @@
 
     function speak(text) {
       const reactor = document.querySelector(".reactor");
-      if (!generalSettings.speakReplies) return;
-      if (!("speechSynthesis" in window)) return;
+      if (!generalSettings.speakReplies || !("speechSynthesis" in window)) return;
       const clean = cleanTextForSpeech(text);
       if (!clean) return;
-      const speech = new SpeechSynthesisUtterance(clean);
+
+      window.speechSynthesis.cancel();
       applySelectedVoice();
       const voice = selectedJarvisVoice;
-      if (voice) {
-        speech.voice = voice;
-        speech.lang = voice.lang || "es-ES";
-      } else {
-        speech.lang = "es-ES";
-      }
-      speech.rate = jarvisVoiceSettings.rate;
-      speech.pitch = jarvisVoiceSettings.pitch;
-      speech.onstart = () => reactor?.classList.add("is-speaking");
-      speech.onend = () => reactor?.classList.remove("is-speaking");
-      speech.onerror = () => reactor?.classList.remove("is-speaking");
-      window.speechSynthesis.speak(speech);
+      const lang = voice?.lang || "es-ES";
+
+      // Separar por frases permite que el navegador respete mejor la entonación y las pausas.
+      const phrases = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+      const queue = phrases.map(part => part.trim()).filter(Boolean);
+      let index = 0;
+
+      const speakNext = () => {
+        if (index >= queue.length) {
+          reactor?.classList.remove("is-speaking");
+          return;
+        }
+        const speech = new SpeechSynthesisUtterance(queue[index++]);
+        if (voice) speech.voice = voice;
+        speech.lang = lang;
+        speech.rate = jarvisVoiceSettings.rate || 0.96;
+        speech.pitch = jarvisVoiceSettings.pitch || 1.0;
+        speech.onstart = () => reactor?.classList.add("is-speaking");
+        speech.onend = () => {
+          if (index < queue.length) window.setTimeout(speakNext, 150);
+          else reactor?.classList.remove("is-speaking");
+        };
+        speech.onerror = () => {
+          reactor?.classList.remove("is-speaking");
+          if (index < queue.length) speakNext();
+        };
+        window.speechSynthesis.speak(speech);
+      };
+      speakNext();
     }
 
     async function enterApp(user) {
