@@ -800,7 +800,12 @@
       const isNewConversation = !currentConversationId;
       jarvisSpeechMuted = false;
       messageInput.value = "";
-      window.speechSynthesis?.cancel();
+      const activeSynth = window.speechSynthesis;
+      // No llamar a cancel() cuando no hay audio: Chrome puede corromper el arranque
+      // de la siguiente locución y producir sílabas repetidas al principio.
+      if (activeSynth && (activeSynth.speaking || activeSynth.pending)) {
+        activeSynth.cancel();
+      }
       document.querySelector(".reactor")?.classList.remove("is-speaking");
       const clean = text.trim();
       addBubble("user", clean);
@@ -862,7 +867,7 @@
           .replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/, "")
           .replace(/\|/g, " ")
           .replace(/[＊*_#~]/g, "")
-          .replace(/[;:…()[\]{}"'“”‘’<>]/g, "")
+          .replace(/[()[\]{}<>]/g, " ")
           .replace(/\s+/g, " ")
           .trim()
         )
