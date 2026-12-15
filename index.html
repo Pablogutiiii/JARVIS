@@ -700,15 +700,32 @@
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
-      recognition.lang = "es-ES"; recognition.continuous = false; recognition.interimResults = false;
+      recognition.lang = "es-ES"; recognition.continuous = true; recognition.interimResults = true;
+      let voiceTranscript = "";
       document.getElementById("mic").addEventListener("click", () => {
         window.speechSynthesis?.cancel();
+        voiceTranscript = "";
         try { recognition.start(); setStatus("ESCUCHANDO..."); }
         catch (_) { setStatus("EL MICRÓFONO YA ESTÁ ACTIVO"); }
       });
-      recognition.onresult = event => sendMessage(event.results[0][0].transcript);
-      recognition.onerror = () => setStatus("NO SE HA PODIDO ESCUCHAR");
-      recognition.onend = () => { if (statusBox.textContent === "ESCUCHANDO...") setStatus("JARVIS ACTIVO"); };
+      recognition.onresult = event => {
+        let finalText = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const part = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalText += part + " ";
+        }
+        if (finalText) voiceTranscript += finalText;
+      };
+      recognition.onerror = () => {
+        voiceTranscript = "";
+        setStatus("NO SE HA PODIDO ESCUCHAR");
+      };
+      recognition.onend = () => {
+        const spoken = voiceTranscript.trim();
+        voiceTranscript = "";
+        if (spoken) sendMessage(spoken);
+        else if (statusBox.textContent === "ESCUCHANDO...") setStatus("JARVIS ACTIVO");
+      };
     } else {
       document.getElementById("mic").disabled = true;
       document.getElementById("mic").title = "Voz no compatible con este navegador";
