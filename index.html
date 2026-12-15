@@ -1244,6 +1244,8 @@
       let silenceStartedAt = 0;
       let voiceDetected = false;
       let lastSpeechAt = 0;
+      let pausePunctuation = "";
+      let pausePunctuationAppliedAt = 0;
 
       function resetMicrophoneButton() {
         isListening = false;
@@ -1263,6 +1265,8 @@
         }
         silenceStartedAt = 0;
         voiceDetected = false;
+        pausePunctuation = "";
+        pausePunctuationAppliedAt = 0;
       }
 
       async function startVoiceAnalysis() {
@@ -1303,14 +1307,21 @@
               silenceStartedAt = 0;
             } else if (voiceDetected) {
               if (!silenceStartedAt) silenceStartedAt = now;
-              // Un silencio sostenido indica que probablemente ha terminado la frase.
-              // Se espera 1,6 s para no cortar pausas normales al hablar.
-              if (now - silenceStartedAt >= 1600 && now - lastSpeechAt >= 1600) {
-                stopRequestedByUser = false;
-                isListening = false;
-                try { recognition.stop(); } catch (_) {}
-                stopVoiceAnalysis();
-                return;
+              const silenceDuration = now - silenceStartedAt;
+              // Las pausas se usan para puntuar, no para apagar el modo voz.
+              // 650 ms sugiere coma; 1,25 s sugiere cierre de idea.
+              if (silenceDuration >= 650 && silenceDuration < 1250 && !pausePunctuation) {
+                pausePunctuation = ",";
+                pausePunctuationAppliedAt = now;
+              } else if (silenceDuration >= 1250 && pausePunctuation !== ".") {
+                pausePunctuation = ".";
+                pausePunctuationAppliedAt = now;
+              }
+            } else {
+              // Al volver a detectar voz, la pausa queda pendiente para el siguiente
+              // fragmento definitivo reconocido por el navegador.
+              if (pausePunctuation) {
+                // Se conserva hasta que SpeechRecognition entregue el siguiente resultado final.
               }
             }
             vadFrame = requestAnimationFrame(analyse);
@@ -1366,7 +1377,17 @@
           const result = event.results[i];
           const transcript = result[0]?.transcript || "";
           if (result.isFinal) {
-            if (i >= event.resultIndex) finalTranscript += transcript + " ";
+            if (i >= event.resultIndex) {
+              const nextPart = transcript.trim();
+              if (nextPart) {
+                if (finalTranscript.trim() && pausePunctuation) {
+                  finalTranscript = finalTranscript.trimEnd().replace(/[,.!?;:]?$/, "") + pausePunctuation + " ";
+                }
+                finalTranscript += nextPart + " ";
+                pausePunctuation = "";
+                pausePunctuationAppliedAt = 0;
+              }
+            }
           } else {
             interimTranscript += transcript;
           }
@@ -1406,11 +1427,13 @@
         stopVoiceAnalysis();
 
         if (spoken && !recognitionHadError) {
-          // Conserva la puntuación reconocida por el navegador y añade un cierre si falta.
-          const punctuated = /[.!?…]$/.test(spoken) ? spoken : spoken + ".";
-          messageInput.value = punctuated;
+          // El botón del micrófono finaliza manualmente el dictado; las pausas
+          // intermedias ya se han convertido en comas o puntos cuando hay texto posterior.
+          const punctuated = spoken.replace(/\s+([,.;:!?])/g, "$1");
+          const finishedText = /[.!?…]$/.test(punctuated) ? punctuated : punctuated + ".";
+          messageInput.value = finishedText;
           setStatus("PROCESANDO DICTADO...");
-          sendMessage(punctuated);
+          sendMessage(finishedText);
         } else if (!recognitionHadError) {
           messageInput.value = "";
           setStatus("NO SE HA DETECTADO NINGUNA FRASE");
