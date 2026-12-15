@@ -360,6 +360,19 @@
         <button id="closeSettings" type="button" aria-label="Cerrar">✕</button>
       </div>
 
+      <div class="settings-section-title">VOZ DE JARVIS</div>
+      <label for="voiceSelect" class="theme-label">Voz</label>
+      <select id="voiceSelect" class="theme-select" aria-label="Seleccionar voz de JARVIS"></select>
+      <p class="small" style="text-align:left">Las voces disponibles dependen del navegador y del dispositivo.</p>
+      <label for="voiceRate" class="theme-label">Velocidad <span id="voiceRateValue">0,96</span></label>
+      <input id="voiceRate" type="range" min="0.70" max="1.30" step="0.01" value="0.96" style="width:100%;accent-color:#00cfff">
+      <label for="voicePitch" class="theme-label">Tono <span id="voicePitchValue">1,00</span></label>
+      <input id="voicePitch" type="range" min="0.70" max="1.30" step="0.01" value="1.00" style="width:100%;accent-color:#00cfff">
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button id="saveVoiceSettings" type="button">Guardar ajustes de voz</button>
+      </div>
+      <p id="voiceStatus" class="small" aria-live="polite"></p>
+
       <div class="settings-section-title">GUÍA DE USO</div>
       <div class="guide-content">
         <section class="guide-item">
@@ -419,19 +432,6 @@
           </div>
         </section>
       </div>
-
-      <div class="settings-section-title">VOZ DE JARVIS</div>
-      <label for="voiceSelect" class="theme-label">Voz</label>
-      <select id="voiceSelect" class="theme-select" aria-label="Seleccionar voz de JARVIS"></select>
-      <p class="small" style="text-align:left">Las voces disponibles dependen del navegador y del dispositivo.</p>
-      <label for="voiceRate" class="theme-label">Velocidad <span id="voiceRateValue">0,96</span></label>
-      <input id="voiceRate" type="range" min="0.70" max="1.30" step="0.01" value="0.96" style="width:100%;accent-color:#00cfff">
-      <label for="voicePitch" class="theme-label">Tono <span id="voicePitchValue">1,00</span></label>
-      <input id="voicePitch" type="range" min="0.70" max="1.30" step="0.01" value="1.00" style="width:100%;accent-color:#00cfff">
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button id="saveVoiceSettings" type="button">Guardar ajustes de voz</button>
-      </div>
-      <p id="voiceStatus" class="small" aria-live="polite"></p>
 
       <div class="settings-section-title">APARIENCIA DEL CHAT</div>
       <label for="chatTheme" class="theme-label">Tema visual</label>
