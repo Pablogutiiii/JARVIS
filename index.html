@@ -437,13 +437,13 @@
         "Extrae únicamente datos explícitos que el propio usuario haya dicho. No conviertas suposiciones del asistente en hechos.",
         "Prioriza preferencias estables, objetivos, proyectos en curso, decisiones y formas de trabajar. No guardes preguntas puntuales, datos pasajeros ni respuestas de ejercicios.",
         "PROHIBIDO guardar información sensible o íntima: salud, lesiones, estado emocional, religión, política, etnia, orientación sexual, vida sexual, datos financieros privados, contraseñas, claves, direcciones, teléfonos, documentos de identidad o datos de terceros.",
-        "No guardes datos de menores como fecha de nacimiento, ubicación precisa o información de contacto. Si no hay nada útil, devuelve una lista vacía.",
+        "No guardes datos de menores como fecha de nacimiento, edad exacta, centro educativo, ubicación precisa, nombres completos o información de contacto. Si no hay nada útil, devuelve una lista vacía.",
         "No dupliques recuerdos existentes. Si un dato actualiza o corrige uno anterior, devuelve la misma key para reemplazarlo.",
         "Devuelve SOLO JSON válido con este formato: {\"memories\":[{\"key\":\"clave_corta\",\"content\":\"recuerdo claro en español\"}]}. Máximo 3 recuerdos. Keys estables, minúsculas, sin espacios, máximo 60 caracteres. Contenido máximo 250 caracteres.",
         "Recuerdos existentes: " + JSON.stringify(existing),
         "Mensaje del usuario: " + userMessage,
         "Respuesta de JARVIS (solo contexto, no fuente de hechos): " + assistantReply
-      ].join("\\n");
+      ].join("\n");
       const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:promptText,history:[]})});
       if (!response.ok) throw new Error("Servicio de memoria no disponible");
       const data = await response.json();
@@ -669,7 +669,8 @@
 
     document.getElementById("logout").addEventListener("click", async () => {
       await db.auth.signOut();
-      currentUser = null; currentConversationId = null; history = [];
+      currentUser = null; currentConversationId = null; history = []; memories = [];
+      closeMemories();
       messagesBox.replaceChildren();
       authScreen.classList.remove("hidden-view");
       document.getElementById("accountEmail").textContent = "No has iniciado sesión";
