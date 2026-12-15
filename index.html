@@ -900,7 +900,7 @@
     document.getElementById("openSettings").addEventListener("click", openSettings);
     document.getElementById("closeSettings").addEventListener("click", () => document.getElementById("settingsModal").classList.add("hidden-view"));
     document.getElementById("settingsModal").addEventListener("click", event => {
-      if (event.target.id === "voiceModal") event.currentTarget.classList.add("hidden-view");
+      if (event.target.id === "settingsModal") event.currentTarget.classList.add("hidden-view");
     });
     document.getElementById("voiceSelect").addEventListener("change", applySelectedVoice);
     document.getElementById("voiceRate").addEventListener("input", updateVoiceSettingLabels);
