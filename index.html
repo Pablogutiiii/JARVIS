@@ -192,40 +192,34 @@
     body[data-theme="neutral"] .status{color:#aab8ca}
     body[data-theme="neutral"] .orb{border-color:#a7b5c8;box-shadow:0 0 22px #73839b}
     body[data-theme="neutral"] .welcome,body[data-theme="neutral"] .guide-item p{color:#b6c2d2}
-    /* Luz perimetral discreta en paneles, controles, tarjetas y separadores. */
-    .sidebar,.panel,.bubble,.auth-card,.memory-card,.memory-item,.guide-item,.setting-row,
-    .composer input,.auth-card input,.theme-select,button,.settings-section-title,.account{
-      border-color:var(--border,#087caa);
-      box-shadow:0 0 5px var(--led-soft,rgba(0,207,255,.22)),inset 0 0 3px var(--led-soft,rgba(0,207,255,.12));
+    /* LED solo en los bordes de componentes; el texto queda limpio, sin recuadros ni brillo. */
+    .sidebar,.panel,.bubble,.auth-card,.memory-card,.memory-item,.guide-item,
+    .setting-row,.composer input,.composer button,.auth-card input,.password-wrap,
+    .theme-select,.project-filter,.history-item,.account,.topbar,.memory-head,
+    .memory-list,.guide-content,.auth-buttons button,.memory-actions button,
+    #addMemory,#closeMemories,#closeSettings,#send,#mic,#stop,#newChat,
+    #newProject,#logout,#openSettings,#toggleSidebar,#signIn,#signUp,#togglePassword{
+      border:1px solid var(--led,#00cfff)!important;
+      box-shadow:0 0 7px var(--led-soft,rgba(0,207,255,.28)),
+                 inset 0 0 4px var(--led-soft,rgba(0,207,255,.13))!important;
       transition:border-color .2s ease,box-shadow .2s ease;
     }
-    .sidebar{box-shadow:inset -1px 0 8px var(--led-soft,rgba(0,207,255,.22))}
-    .panel{box-shadow:0 0 12px var(--led-soft,rgba(0,207,255,.22)),inset 0 0 8px var(--led-soft,rgba(0,207,255,.12))}
-    button:hover,.composer input:focus,.auth-card input:focus,.theme-select:focus{
-      box-shadow:0 0 9px var(--led-soft,rgba(0,207,255,.38)),inset 0 0 5px var(--led-soft,rgba(0,207,255,.16))
+    .sidebar{
+      border-right:1px solid var(--led,#00cfff)!important;
+      box-shadow:inset -1px 0 10px var(--led-soft,rgba(0,207,255,.28))!important;
     }
-    body[data-theme="light"]{--led:#5594cf;--led-soft:rgba(65,125,185,.18)}
-    body[data-theme="neutral"]{--led-soft:rgba(170,184,202,.2)}
-
-
-    /* LED perimetral aplicado a todos los elementos visibles de la interfaz. */
-    .sidebar,.sidebar-head,.side-actions,.project-filter,.history-list,.history-row,.history-item,
-    .account,.topbar,.topbar-brand,.panel,.messages,.bubble,.composer,.composer input,
-    .composer button,.auth-card,.auth-card input,.password-wrap,.auth-buttons button,
-    .memory-card,.memory-head,.memory-list,.memory-item,.memory-actions button,
-    .settings-card,.settings-section-title,.setting-row,.guide-content,.guide-item,
-    .theme-select,#status,#syncStatus,#welcomePanel,#reactorGlass,#reactorSteel,
-    #reactorLight,#reactorSoftGlow,#generalSettingsStatus{
-      border-color:var(--border,#087caa)!important;
-      box-shadow:0 0 7px var(--led-soft,rgba(0,207,255,.28)),
-                 inset 0 0 4px var(--led-soft,rgba(0,207,255,.14))!important;
+    .panel,.memory-card,.auth-card{
+      box-shadow:0 0 13px var(--led-soft,rgba(0,207,255,.32)),
+                 inset 0 0 8px var(--led-soft,rgba(0,207,255,.16))!important;
     }
-    .sidebar{box-shadow:inset -1px 0 10px var(--led-soft,rgba(0,207,255,.28))!important}
-    .panel{box-shadow:0 0 13px var(--led-soft,rgba(0,207,255,.32)),
-                         inset 0 0 8px var(--led-soft,rgba(0,207,255,.16))!important}
-    .history-item:hover,.history-item.active,button:hover,
+    .bubble.user,.bubble.assistant{
+      border:1px solid var(--led,#00cfff)!important;
+      box-shadow:0 0 9px var(--led-soft,rgba(0,207,255,.3)),
+                 inset 0 0 5px var(--led-soft,rgba(0,207,255,.14))!important;
+    }
+    button:hover,.history-item:hover,.history-item.active,
     .composer input:focus,.auth-card input:focus,.project-filter:focus,.theme-select:focus{
-      box-shadow:0 0 11px var(--led-soft,rgba(0,207,255,.42)),
+      box-shadow:0 0 12px var(--led-soft,rgba(0,207,255,.42)),
                  inset 0 0 5px var(--led-soft,rgba(0,207,255,.2))!important;
     }
     body[data-theme="light"]{--led:#5594cf;--led-soft:rgba(65,125,185,.24)}
