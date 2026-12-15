@@ -113,6 +113,7 @@
       <div class="topbar">
         <div class="topbar-left">
           <div class="status" id="status">SISTEMA INICIADO</div>
+          <button id="openVoiceSettings" type="button" title="Configurar voz" style="padding:7px 10px">⚙ Voz</button>
         </div>
         <div class="topbar-brand" id="topbarBrand"></div>
         <div class="status" id="syncStatus">NUBE: CONECTANDO</div>
@@ -175,6 +176,29 @@
       <button id="addMemory" type="button">＋ Añadir recuerdo</button>
       <div id="memoryList" class="memory-list"></div>
       <div class="small">JARVIS solo debe guardar información útil y no sensible. Puedes editar o borrar cualquier recuerdo.</div>
+    </div>
+  </div>
+
+  <div class="memory-modal hidden-view" id="voiceModal" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
+    <div class="memory-card">
+      <div class="memory-head">
+        <div><h2 id="voiceTitle">Voz de JARVIS</h2><p>Elige una voz disponible en este dispositivo y ajusta cómo habla.</p></div>
+        <button id="closeVoiceSettings" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <label for="voiceSelect" style="display:block;margin:14px 0 7px;color:#bfeeff">Voz disponible</label>
+      <select id="voiceSelect" style="width:100%;padding:12px;border:1px solid #087caa;border-radius:9px;background:#061827;color:#eafaff">
+        <option value="">Cargando voces...</option>
+      </select>
+      <p id="voiceHelp" class="small" style="text-align:left">La lista depende de las voces instaladas en Chrome o en tu dispositivo.</p>
+      <label for="voiceRate" style="display:block;margin:16px 0 6px;color:#bfeeff">Velocidad: <span id="voiceRateValue">0,96</span></label>
+      <input id="voiceRate" type="range" min="0.7" max="1.3" step="0.05" value="0.96" style="width:100%">
+      <label for="voicePitch" style="display:block;margin:16px 0 6px;color:#bfeeff">Tono: <span id="voicePitchValue">0,82</span></label>
+      <input id="voicePitch" type="range" min="0.5" max="1.5" step="0.05" value="0.82" style="width:100%">
+      <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+        <button id="testVoice" type="button">▶ Probar voz</button>
+        <button id="saveVoiceSettings" type="button">Guardar ajustes</button>
+      </div>
+      <p id="voiceStatus" class="small" aria-live="polite"></p>
     </div>
   </div>
 
@@ -633,23 +657,78 @@
 
     let selectedJarvisVoice = null;
     let availableJarvisVoices = [];
+    const VOICE_SETTINGS_KEY = "jarvisVoiceSettings";
+    let jarvisVoiceSettings = { voiceURI:"", rate:0.96, pitch:0.82 };
 
-    function chooseMaleSpanishVoice() {
-      if (!("speechSynthesis" in window)) return null;
+    try {
+      const savedVoiceSettings = JSON.parse(localStorage.getItem(VOICE_SETTINGS_KEY) || "{}");
+      jarvisVoiceSettings = {
+        voiceURI: typeof savedVoiceSettings.voiceURI === "string" ? savedVoiceSettings.voiceURI : "",
+        rate: Number.isFinite(savedVoiceSettings.rate) ? savedVoiceSettings.rate : 0.96,
+        pitch: Number.isFinite(savedVoiceSettings.pitch) ? savedVoiceSettings.pitch : 0.82
+      };
+    } catch (_) {}
+
+    function loadJarvisVoices() {
+      if (!("speechSynthesis" in window)) return;
       availableJarvisVoices = window.speechSynthesis.getVoices() || [];
-      const spanishVoices = availableJarvisVoices.filter(voice =>
-        /^es(-|_)/i.test(voice.lang || "") || /spanish|español/i.test(voice.name || "")
-      );
-      const maleVoice = spanishVoices.find(voice =>
-        /\b(alvaro|álvaro|pablo|jorge|diego|raul|raúl|male|masculin|hombre)\b/i.test(voice.name || "")
-      );
-      selectedJarvisVoice = maleVoice || spanishVoices.find(voice => /es-ES/i.test(voice.lang)) || spanishVoices[0] || null;
-      return selectedJarvisVoice;
+      const select = document.getElementById("voiceSelect");
+      if (!select) return;
+      const previous = select.value || jarvisVoiceSettings.voiceURI;
+      select.replaceChildren();
+      if (!availableJarvisVoices.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No se han detectado voces";
+        select.appendChild(option);
+        document.getElementById("voiceHelp").textContent = "Chrome todavía no ha proporcionado voces. Prueba a abrir este ajuste de nuevo en unos segundos.";
+        return;
+      }
+      availableJarvisVoices.forEach((voice, index) => {
+        const option = document.createElement("option");
+        option.value = voice.voiceURI || voice.name || String(index);
+        option.textContent = voice.name + " (" + voice.lang + ")" + (voice.default ? " · predeterminada" : "");
+        select.appendChild(option);
+      });
+      const savedExists = availableJarvisVoices.some(voice => (voice.voiceURI || voice.name) === previous);
+      const spanish = availableJarvisVoices.find(voice => /^es(-|_)/i.test(voice.lang || ""));
+      select.value = savedExists ? previous : (spanish?.voiceURI || spanish?.name || availableJarvisVoices[0].voiceURI || availableJarvisVoices[0].name);
+      applySelectedVoice();
+      document.getElementById("voiceHelp").textContent = availableJarvisVoices.length + " voces detectadas. Puedes elegir cualquiera de ellas.";
     }
 
-    if ("speechSynthesis" in window) {
-      chooseMaleSpanishVoice();
-      window.speechSynthesis.addEventListener?.("voiceschanged", chooseMaleSpanishVoice);
+    function applySelectedVoice() {
+      const select = document.getElementById("voiceSelect");
+      const wanted = select?.value || jarvisVoiceSettings.voiceURI;
+      selectedJarvisVoice = availableJarvisVoices.find(voice => (voice.voiceURI || voice.name) === wanted) || null;
+    }
+
+    function updateVoiceSettingLabels() {
+      const rate = document.getElementById("voiceRate");
+      const pitch = document.getElementById("voicePitch");
+      document.getElementById("voiceRateValue").textContent = Number(rate.value).toFixed(2).replace(".", ",");
+      document.getElementById("voicePitchValue").textContent = Number(pitch.value).toFixed(2).replace(".", ",");
+    }
+
+    function saveVoiceSettings() {
+      const select = document.getElementById("voiceSelect");
+      jarvisVoiceSettings = {
+        voiceURI: select.value,
+        rate: Number(document.getElementById("voiceRate").value),
+        pitch: Number(document.getElementById("voicePitch").value)
+      };
+      try { localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(jarvisVoiceSettings)); } catch (_) {}
+      applySelectedVoice();
+      document.getElementById("voiceStatus").textContent = "Ajustes guardados. JARVIS utilizará esta voz.";
+    }
+
+    function openVoiceSettings() {
+      document.getElementById("voiceModal").classList.remove("hidden-view");
+      loadJarvisVoices();
+      document.getElementById("voiceRate").value = jarvisVoiceSettings.rate;
+      document.getElementById("voicePitch").value = jarvisVoiceSettings.pitch;
+      updateVoiceSettingLabels();
+      document.getElementById("voiceStatus").textContent = "";
     }
 
     function speak(text) {
@@ -658,15 +737,16 @@
       const clean = cleanTextForSpeech(text);
       if (!clean) return;
       const speech = new SpeechSynthesisUtterance(clean);
-      const voice = selectedJarvisVoice || chooseMaleSpanishVoice();
+      applySelectedVoice();
+      const voice = selectedJarvisVoice;
       if (voice) {
         speech.voice = voice;
         speech.lang = voice.lang || "es-ES";
       } else {
         speech.lang = "es-ES";
       }
-      speech.rate = 0.96;
-      speech.pitch = 0.82;
+      speech.rate = jarvisVoiceSettings.rate;
+      speech.pitch = jarvisVoiceSettings.pitch;
       speech.onstart = () => reactor?.classList.add("is-speaking");
       speech.onend = () => reactor?.classList.remove("is-speaking");
       speech.onerror = () => reactor?.classList.remove("is-speaking");
@@ -759,6 +839,25 @@
     messageInput.addEventListener("keydown", event => {
       if (event.key === "Enter") { event.preventDefault(); sendMessage(messageInput.value); }
     });
+    document.getElementById("openVoiceSettings").addEventListener("click", openVoiceSettings);
+    document.getElementById("closeVoiceSettings").addEventListener("click", () => document.getElementById("voiceModal").classList.add("hidden-view"));
+    document.getElementById("voiceModal").addEventListener("click", event => {
+      if (event.target.id === "voiceModal") event.currentTarget.classList.add("hidden-view");
+    });
+    document.getElementById("voiceSelect").addEventListener("change", applySelectedVoice);
+    document.getElementById("voiceRate").addEventListener("input", updateVoiceSettingLabels);
+    document.getElementById("voicePitch").addEventListener("input", updateVoiceSettingLabels);
+    document.getElementById("saveVoiceSettings").addEventListener("click", saveVoiceSettings);
+    document.getElementById("testVoice").addEventListener("click", () => {
+      saveVoiceSettings();
+      window.speechSynthesis?.cancel();
+      speak("Hola. Soy JARVIS. Esta es la voz que utilizaré a partir de ahora.");
+    });
+    if ("speechSynthesis" in window) {
+      loadJarvisVoices();
+      window.speechSynthesis.addEventListener?.("voiceschanged", loadJarvisVoices);
+    }
+
     document.getElementById("stop").addEventListener("click", () => {
       window.speechSynthesis?.cancel(); setStatus("VOZ SILENCIADA");
     });
