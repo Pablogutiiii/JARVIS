@@ -15,7 +15,7 @@
     button:disabled{opacity:.5;cursor:not-allowed}
     .app{display:flex;height:100vh;min-height:520px;overflow:hidden}
     .sidebar{width:285px;flex-shrink:0;background:rgba(0,12,24,.96);border-right:1px solid #087caa;display:flex;flex-direction:column;padding:15px;gap:12px;transition:width .2s,padding .2s;overflow:hidden}
-    .sidebar.hidden{width:58px;min-width:58px;padding:15px 8px;border-right:1px solid #087caa;gap:12px}.sidebar.hidden .brand,.sidebar.hidden .side-actions,.sidebar.hidden .project-filter,.sidebar.hidden .side-label,.sidebar.hidden .history-list,.sidebar.hidden .account{display:none}.sidebar.hidden .sidebar-head{justify-content:center;padding-left:0}
+    .sidebar.hidden{width:0;min-width:0;padding:0;border-right:0;gap:0}.sidebar.hidden .brand,.sidebar.hidden .side-actions,.sidebar.hidden .project-filter,.sidebar.hidden .side-label,.sidebar.hidden .history-list,.sidebar.hidden .account{display:none}.sidebar.hidden .sidebar-head{display:none}
     .sidebar-head{display:flex;align-items:center;justify-content:flex-start;min-width:0;min-height:42px;gap:14px;padding-left:42px}
     .brand{flex:1;min-width:0;font-size:20px;letter-spacing:4px;text-align:center;white-space:nowrap;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -85,7 +85,7 @@
     .memory-actions{display:flex;gap:5px;flex-shrink:0}
     .memory-actions button{padding:6px 8px;font-size:11px}
     .memory-empty{color:#9fc2d1;font-size:13px;padding:16px;text-align:center}
-    @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:58px;max-width:58px;min-width:58px}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
+    @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
   </style>
 </head>
 <body>
