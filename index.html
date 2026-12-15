@@ -919,6 +919,7 @@
         localStorage.removeItem(VOICE_SETTINGS_KEY);
         localStorage.removeItem(GENERAL_SETTINGS_KEY);
       } catch (_) {}
+      document.getElementById("voiceSelect").value = "";
       openSettings();
       document.getElementById("voiceStatus").textContent = "Voz restablecida a los valores iniciales.";
       document.getElementById("generalSettingsStatus").textContent = "Todos los ajustes se han restablecido.";
