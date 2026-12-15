@@ -1074,7 +1074,9 @@
       if (!clean) return;
 
       const synth = window.speechSynthesis;
-      synth.cancel();
+      // No reiniciar el motor si la locución anterior ya terminó: en algunos
+      // navegadores cancelar en vacío corta o degrada el comienzo de la siguiente voz.
+      if (synth.speaking || synth.pending) synth.cancel();
       applySelectedVoice();
 
       // Una única locución evita reinicios del motor y pausas entre fragmentos.
