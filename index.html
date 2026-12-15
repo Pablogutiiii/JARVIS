@@ -92,9 +92,17 @@
     .setting-row input{width:19px;height:19px;flex:0 0 19px;accent-color:#00cfff;cursor:pointer}
 
     .guide-content{display:flex;flex-direction:column;gap:9px}
-    .guide-item{padding:11px 12px;border:1px solid #16465d;border-radius:10px;background:rgba(0,15,30,.62);text-align:left}
-    .guide-item strong{display:block;color:#bfeeff;font-size:13px;margin-bottom:5px}
-    .guide-item p{margin:0;color:#9fc2d1;font-size:12px;line-height:1.5}
+    .guide-item{padding:0;border:1px solid #16465d;border-radius:10px;background:rgba(0,15,30,.62);text-align:left;overflow:hidden}
+    .guide-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:transparent!important;border:0!important;box-shadow:none!important;text-align:left;color:var(--text,#eafaff);cursor:pointer}
+    .guide-toggle strong{font-size:13px;color:#bfeeff;font-weight:600}
+    .guide-arrow{display:inline-block;flex:0 0 auto;font-size:23px;line-height:1;color:var(--accent,#00cfff);transform:rotate(0deg);transition:transform .18s ease}
+    .guide-item.open .guide-arrow{transform:rotate(90deg)}
+    .guide-panel{display:none;padding:0 12px 13px}
+    .guide-item.open .guide-panel{display:block}
+    .guide-panel p{margin:0;color:#9fc2d1;font-size:12px;line-height:1.65}
+    .guide-panel p+p{margin-top:8px}
+    body[data-theme="light"] .guide-toggle strong{color:#214d78}
+    body[data-theme="light"] .guide-panel p{color:#35536e}
     .theme-label{display:block;margin:12px 0 7px;color:var(--accent-soft,#bfeeff);font-size:13px}
     .theme-select{width:100%;padding:12px;border:1px solid var(--border,#087caa);border-radius:9px;background:var(--control-bg,#061827);color:var(--text,#eafaff)}
     body[data-theme="midnight"]{--accent:#a7b5c8;--accent-soft:#e0e7f0;--border:#46556b;--control-bg:#171e2a;--text:#edf2f8;background:#10151e;color:#cbd5e1}
@@ -354,10 +362,62 @@
 
       <div class="settings-section-title">GUÍA DE USO</div>
       <div class="guide-content">
-        <div class="guide-item"><strong>Habla con naturalidad</strong><p>Escribe o pulsa el micrófono y habla. Puedes hacer preguntas, pedir explicaciones o continuar una conversación sin repetir todo el contexto.</p></div>
-        <div class="guide-item"><strong>Investiga y contrasta</strong><p>Cuando el tema necesite información actual o una investigación, JARVIS puede consultar fuentes y contrastar los datos.</p></div>
-        <div class="guide-item"><strong>Organiza tus conversaciones</strong><p>Usa «Nuevo chat» para empezar otro tema y «Proyecto» para agrupar conversaciones relacionadas. El historial se guarda en tu cuenta.</p></div>
-        <div class="guide-item"><strong>Usa la voz</strong><p>Pulsa el micrófono para hablar. JARVIS leerá sus respuestas si activas la opción «Leer respuestas en voz alta».</p></div>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>1. Qué es JARVIS y qué modelo utiliza</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>JARVIS es tu asistente personal de inteligencia artificial. La página que ves es la interfaz: recoge tus mensajes, muestra las respuestas y gestiona funciones como el historial, los proyectos y la voz.</p>
+            <p>Cuando envías una consulta, la interfaz la envía a un servicio privado alojado en Cloudflare. Ese servicio se comunica con el modelo de inteligencia artificial configurado en el servidor y devuelve la respuesta. Por tanto, el modelo no se ejecuta en tu móvil ni dentro de la página.</p>
+            <p>El nombre y la versión exactos del modelo dependen de la configuración del servidor, no de la interfaz. Esto permite cambiar o actualizar el modelo desde el backend sin tener que rediseñar la aplicación. JARVIS utiliza ese modelo para comprender instrucciones, razonar, redactar, resumir y mantener el hilo de la conversación.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>2. Cómo hablar con JARVIS</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>Puedes escribir como lo harías con una persona. No necesitas utilizar comandos especiales ni explicar de nuevo todo lo que ya se ha hablado en la conversación. Puedes pedir una explicación, corregir una respuesta, profundizar en un punto o cambiar de tema.</p>
+            <p>Para empezar desde cero, utiliza «Nuevo chat». Si escribes únicamente «Hola» o «Hola JARVIS», el asistente responde con el saludo correspondiente a la hora del dispositivo.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>3. Búsqueda, investigación y contraste</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>En preguntas que dependan de información reciente o que requieran investigación, JARVIS puede recurrir a búsquedas externas. La idea es utilizar información relevante para la consulta y contrastar los datos cuando sea posible, en lugar de responder basándose únicamente en lo que el modelo recuerda.</p>
+            <p>Una búsqueda ayuda a comprobar datos, pero no garantiza que todas las fuentes sean correctas. En asuntos importantes conviene revisar las fuentes originales y distinguir los hechos confirmados de las estimaciones o la información que todavía no está clara.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>4. Memoria y contexto</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>JARVIS puede utilizar el contexto de la conversación para no perder el hilo y dispone de una memoria para conservar información útil entre conversaciones. También puede utilizar recuerdos relacionados con un proyecto cuando sean pertinentes.</p>
+            <p>La memoria no significa que recuerde absolutamente todo. Si un dato es importante, puedes indicarlo expresamente y revisar los recuerdos desde el apartado correspondiente de la aplicación.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>5. Historial y proyectos</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>Cada conversación puede guardarse en tu cuenta para que puedas retomarla más adelante. Los títulos se generan a partir del tema tratado para que sea más sencillo localizar cada chat.</p>
+            <p>Los proyectos sirven para agrupar conversaciones relacionadas. Puedes crear uno, seleccionarlo en el filtro y continuar trabajando en ese ámbito sin mezclarlo con otros temas.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>6. Entrada y respuesta por voz</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>Pulsa el botón del micrófono y concede permiso al navegador para utilizarlo. La disponibilidad y la precisión del reconocimiento de voz dependen del navegador y del dispositivo.</p>
+            <p>Si está activada la lectura en voz alta, JARVIS pronunciará sus respuestas mediante las voces de síntesis disponibles en el dispositivo o navegador. La naturalidad de la voz depende de esas voces instaladas y no del modelo de lenguaje que redacta la respuesta.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>7. Ajustes y apariencia</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>En esta ventana puedes cambiar el tema visual y ajustar el comportamiento general, como la lectura de respuestas, el envío con Enter y las animaciones del reactor. Los cambios de apariencia se guardan en este dispositivo.</p>
+          </div>
+        </section>
+        <section class="guide-item">
+          <button class="guide-toggle" type="button" aria-expanded="false"><strong>8. Qué hacer si una respuesta no es correcta</strong><span class="guide-arrow" aria-hidden="true">›</span></button>
+          <div class="guide-panel" aria-hidden="true">
+            <p>Pide que revise el punto concreto, que explique de dónde sale un dato o que vuelva a comprobarlo con fuentes. Si falta información, lo correcto es que JARVIS lo indique en vez de inventar una respuesta.</p>
+            <p>Recuerda que un modelo de IA puede equivocarse. Para decisiones importantes, verifica la información con fuentes fiables y actualizadas.</p>
+          </div>
+        </section>
       </div>
 
       <div class="settings-section-title">APARIENCIA DEL CHAT</div>
@@ -985,6 +1045,17 @@
         try { localStorage.setItem(CHAT_THEME_KEY, currentChatTheme); } catch (_) {}
       }
     }
+
+    document.querySelectorAll(".guide-toggle").forEach(button => {
+      button.addEventListener("click", () => {
+        const item = button.closest(".guide-item");
+        const panel = item?.querySelector(".guide-panel");
+        if (!item || !panel) return;
+        const expanded = item.classList.toggle("open");
+        button.setAttribute("aria-expanded", String(expanded));
+        panel.setAttribute("aria-hidden", String(!expanded));
+      });
+    });
 
     function openSettings() {
       document.getElementById("settingsModal").classList.remove("hidden-view");
