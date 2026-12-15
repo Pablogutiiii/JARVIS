@@ -672,6 +672,8 @@
     function loadJarvisVoices() {
       if (!("speechSynthesis" in window)) return;
       availableJarvisVoices = window.speechSynthesis.getVoices() || [];
+      const savedVoice = availableJarvisVoices.find(voice => (voice.voiceURI || voice.name) === jarvisVoiceSettings.voiceURI);
+      selectedJarvisVoice = savedVoice || availableJarvisVoices.find(voice => /^es(-|_)/i.test(voice.lang || "")) || availableJarvisVoices[0] || null;
       const select = document.getElementById("voiceSelect");
       if (!select) return;
       const previous = select.value || jarvisVoiceSettings.voiceURI;
