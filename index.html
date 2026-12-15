@@ -707,7 +707,9 @@
           answer = cleanAssistantResponse(rawAnswer);
         }
         addBubble("assistant", answer);
-        await saveMessage("assistant", answer);
+        // Iniciar la locución en cuanto aparece la respuesta, sin esperar a tareas secundarias.
+        speak(answer);
+        saveMessage("assistant", answer).catch(error => console.warn("No se pudo guardar la respuesta", error));
         history.push({role:"user",content:clean},{role:"assistant",content:answer});
         if (history.length > 20) history = history.slice(-20);
         if (isNewConversation) {
@@ -715,10 +717,8 @@
           catch (error) { console.warn("No se pudo generar el título de la conversación", error); }
         }
         extractMemories(clean, answer).catch(error => console.warn("No se pudo actualizar la memoria", error));
-        await loadConversations();
-        renderHistory();
+        loadConversations().then(() => renderHistory()).catch(error => console.warn("No se pudo actualizar el historial", error));
         setStatus("JARVIS ACTIVO");
-        speak(answer);
       } catch (error) {
         addBubble("assistant", "No he podido completar la operación. " + error.message);
         setStatus("ERROR");
