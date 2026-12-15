@@ -798,6 +798,7 @@
     async function sendMessage(text) {
       if (!text.trim() || !currentUser) return;
       const isNewConversation = !currentConversationId;
+      jarvisSpeechMuted = false;
       messageInput.value = "";
       window.speechSynthesis?.cancel();
       document.querySelector(".reactor")?.classList.remove("is-speaking");
@@ -1064,9 +1065,11 @@
       applyChatTheme(currentChatTheme, false);
     }
 
+    let jarvisSpeechMuted = false;
+
     function speak(text) {
       const reactor = document.querySelector(".reactor");
-      if (!generalSettings.speakReplies || !("speechSynthesis" in window)) return;
+      if (jarvisSpeechMuted || !generalSettings.speakReplies || !("speechSynthesis" in window)) return;
       const clean = cleanTextForSpeech(text);
       if (!clean) return;
 
@@ -1203,7 +1206,15 @@
     }
 
     document.getElementById("stop").addEventListener("click", () => {
-      window.speechSynthesis?.cancel(); setStatus("VOZ SILENCIADA");
+      // Evita que una respuesta pendiente vuelva a iniciar la voz tras silenciar.
+      jarvisSpeechMuted = true;
+      const synth = window.speechSynthesis;
+      if (synth) {
+        synth.pause();
+        synth.cancel();
+      }
+      document.querySelector(".reactor")?.classList.remove("is-speaking");
+      setStatus("VOZ SILENCIADA");
     });
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
