@@ -16,7 +16,7 @@
     .app{display:flex;height:100vh;min-height:520px;overflow:hidden}
     .sidebar{width:285px;flex-shrink:0;background:rgba(0,12,24,.96);border-right:1px solid #087caa;display:flex;flex-direction:column;padding:15px;gap:12px;transition:width .2s,padding .2s;overflow:hidden}
     .sidebar.hidden{width:0;padding:15px 0;border:0}
-    .sidebar-head{display:flex;align-items:center;justify-content:center;min-width:0;padding-left:44px;min-height:42px}
+    .sidebar-head{display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px}
     .brand{font-size:20px;letter-spacing:4px;text-align:center;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .side-actions button{font-size:13px;padding:10px 5px}
@@ -90,8 +90,9 @@
 </head>
 <body>
   <div class="app">
+    <button class="toggle" id="toggleSidebar" aria-label="Mostrar u ocultar menú">☰</button>
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-head"><button class="toggle" id="toggleSidebar" aria-label="Mostrar u ocultar menú">☰</button><div class="brand">J.A.R.V.I.S.</div></div>
+      <div class="sidebar-head"><div class="brand">J.A.R.V.I.S.</div></div>
       <div class="side-actions">
         <button id="newChat">＋ Nuevo chat</button>
         <button id="newProject">＋ Proyecto</button>
