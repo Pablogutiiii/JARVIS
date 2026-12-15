@@ -90,6 +90,63 @@
     .setting-copy{display:flex;flex-direction:column;gap:4px;color:#eafaff;font-size:13px}
     .setting-copy small{color:#8eafbf;font-size:11px;line-height:1.4}
     .setting-row input{width:19px;height:19px;flex:0 0 19px;accent-color:#00cfff;cursor:pointer}
+
+    .guide-content{display:flex;flex-direction:column;gap:9px}
+    .guide-item{padding:11px 12px;border:1px solid #16465d;border-radius:10px;background:rgba(0,15,30,.62);text-align:left}
+    .guide-item strong{display:block;color:#bfeeff;font-size:13px;margin-bottom:5px}
+    .guide-item p{margin:0;color:#9fc2d1;font-size:12px;line-height:1.5}
+    .theme-label{display:block;margin:12px 0 7px;color:var(--accent-soft,#bfeeff);font-size:13px}
+    .theme-select{width:100%;padding:12px;border:1px solid var(--border,#087caa);border-radius:9px;background:var(--control-bg,#061827);color:var(--text,#eafaff)}
+    body[data-theme="midnight"]{--accent:#a7b5c8;--accent-soft:#e0e7f0;--border:#46556b;--control-bg:#171e2a;--text:#edf2f8;background:#10151e;color:#cbd5e1}
+    body[data-theme="midnight"] .sidebar{background:#0b1018;border-color:#354154}
+    body[data-theme="midnight"] .panel,body[data-theme="midnight"] .bubble.assistant{background:rgba(23,30,42,.94);border-color:#354154;box-shadow:none}
+    body[data-theme="midnight"] .bubble.user{background:#293548;border-color:#52627a}
+    body[data-theme="midnight"] button{background:#222d3d;color:#e3eaf4;border-color:#52627a}
+    body[data-theme="midnight"] .status{color:#aab8ca}
+    body[data-theme="midnight"] .orb{border-color:#a7b5c8;box-shadow:0 0 22px #73839b}
+    body[data-theme="midnight"] .welcome,body[data-theme="midnight"] .guide-item p{color:#b6c2d2}
+    body[data-theme="light"]{--accent:#2563a6;--accent-soft:#214d78;--border:#b8cce0;--control-bg:#fff;--text:#1b2b3b;background:linear-gradient(145deg,#edf4fb,#dce8f4 75%);color:#24415d;color-scheme:light}
+    body[data-theme="light"] .sidebar{background:#f5f8fc;border-color:#b8cce0}
+    body[data-theme="light"] .brand,body[data-theme="light"] .side-label,body[data-theme="light"] .account{color:#42617e;text-shadow:none}
+    body[data-theme="light"] .history-item{color:#294763}
+    body[data-theme="light"] .history-item.active{background:#dcecff;border-color:#8bb5df;color:#174d80}
+    body[data-theme="light"] .panel,body[data-theme="light"] .bubble.assistant{background:rgba(255,255,255,.9);border-color:#b8cce0;box-shadow:0 5px 24px #45678918}
+    body[data-theme="light"] .bubble{color:#20364b}
+    body[data-theme="light"] .bubble.user{background:#d9eaff;border-color:#9bbfe3}
+    body[data-theme="light"] button{background:#e5eff9;color:#214d78;border-color:#9bb8d5}
+    body[data-theme="light"] .composer input,body[data-theme="light"] .auth-card input{background:#fff;color:#20364b;border-color:#9bb8d5}
+    body[data-theme="light"] .status{color:#287a5b}
+    body[data-theme="light"] .welcome,body[data-theme="light"] .small{color:#58748e}
+    body[data-theme="light"] .memory-card,body[data-theme="light"] .auth-card{background:#f8fbff;border-color:#b8cce0}
+    body[data-theme="light"] .memory-head p,body[data-theme="light"] .setting-copy,body[data-theme="light"] .guide-item p{color:#35536e}
+    body[data-theme="light"] .settings-section-title{color:#356b9d;border-color:#c5d6e6}
+    body[data-theme="light"] .guide-item,body[data-theme="light"] .setting-row{background:#edf4fb;border-color:#c5d6e6}
+    body[data-theme="light"] .guide-item strong{color:#214d78}
+    body[data-theme="light"] .auth-screen{background:rgba(225,235,246,.94)}
+    body[data-theme="light"] .orb{border-color:#397eb7;box-shadow:0 0 22px #76a9d2}
+    body[data-theme="violet"]{--accent:#c4a7ff;--accent-soft:#e4d7ff;--border:#624a91;--control-bg:#211833;--text:#f2eaff;background:radial-gradient(circle at 50% 25%,#382354,#100b1b 78%);color:#d9c6ff}
+    body[data-theme="violet"] .sidebar{background:rgba(18,10,31,.97);border-color:#624a91}
+    body[data-theme="violet"] .panel,body[data-theme="violet"] .bubble.assistant{background:rgba(28,17,45,.9);border-color:#624a91;box-shadow:0 0 26px #8e54c833}
+    body[data-theme="violet"] .bubble.user{background:#49316a;border-color:#8c69bd}
+    body[data-theme="violet"] button{background:#302044;color:#e4d7ff;border-color:#7656a7}
+    body[data-theme="violet"] .status{color:#d1a8ff}
+    body[data-theme="violet"] .orb{border-color:#c4a7ff;box-shadow:0 0 26px #9d70e8}
+    body[data-theme="violet"] .welcome,body[data-theme="violet"] .guide-item p{color:#c7b4e2}
+    body[data-theme="forest"]{--accent:#8bd5a4;--accent-soft:#c5f2d1;--border:#356d50;--control-bg:#10251b;--text:#e7f7eb;background:radial-gradient(circle at 50% 25%,#183d2b,#07150e 78%);color:#a9e8bc}
+    body[data-theme="forest"] .sidebar{background:rgba(5,22,13,.97);border-color:#356d50}
+    body[data-theme="forest"] .panel,body[data-theme="forest"] .bubble.assistant{background:rgba(10,32,19,.91);border-color:#356d50;box-shadow:0 0 25px #3a9a5c22}
+    body[data-theme="forest"] .bubble.user{background:#1d5033;border-color:#4c9468}
+    body[data-theme="forest"] button{background:#173b27;color:#c5f2d1;border-color:#4c9468}
+    body[data-theme="forest"] .status{color:#8bd5a4}
+    body[data-theme="forest"] .orb{border-color:#8bd5a4;box-shadow:0 0 25px #4ba96d}
+    body[data-theme="forest"] .welcome,body[data-theme="forest"] .guide-item p{color:#b1d9bc}
+    body[data-theme="midnight"] .memory-card,body[data-theme="violet"] .memory-card,body[data-theme="forest"] .memory-card{background:var(--control-bg);border-color:var(--border)}
+    body[data-theme="midnight"] .guide-item,body[data-theme="violet"] .guide-item,body[data-theme="forest"] .guide-item,
+    body[data-theme="midnight"] .setting-row,body[data-theme="violet"] .setting-row,body[data-theme="forest"] .setting-row{background:rgba(0,0,0,.18);border-color:var(--border)}
+    body[data-theme="midnight"] .guide-item strong,body[data-theme="violet"] .guide-item strong,body[data-theme="forest"] .guide-item strong{color:var(--accent-soft)}
+    body[data-theme="midnight"] .settings-section-title,body[data-theme="violet"] .settings-section-title,body[data-theme="forest"] .settings-section-title{color:var(--accent);border-color:var(--border)}
+    body[data-theme="midnight"] .memory-head p,body[data-theme="violet"] .memory-head p,body[data-theme="forest"] .memory-head p{color:#b9c3d1}
+
     body.no-reactor-motion .orb{animation:none!important}
     body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
@@ -190,28 +247,32 @@
   <div class="memory-modal hidden-view" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="memory-card">
       <div class="memory-head">
-        <div><h2 id="settingsTitle">Ajustes de JARVIS</h2><p>Personaliza cómo se ve, cómo habla y cómo se comporta tu asistente.</p></div>
+        <div><h2 id="settingsTitle">Ajustes de JARVIS</h2><p>Personaliza la experiencia y consulta cómo sacarle partido.</p></div>
         <button id="closeSettings" type="button" aria-label="Cerrar">✕</button>
       </div>
-      <div class="settings-section-title">VOZ</div>
-      <label for="voiceSelect" style="display:block;margin:14px 0 7px;color:#bfeeff">Voz disponible</label>
-      <select id="voiceSelect" style="width:100%;padding:12px;border:1px solid #087caa;border-radius:9px;background:#061827;color:#eafaff">
-        <option value="">Cargando voces...</option>
-      </select>
-      <p id="voiceHelp" class="small" style="text-align:left">La lista depende de las voces instaladas en Chrome o en tu dispositivo.</p>
-      <label for="voiceRate" style="display:block;margin:16px 0 6px;color:#bfeeff">Velocidad: <span id="voiceRateValue">0,96</span></label>
-      <input id="voiceRate" type="range" min="0.7" max="1.3" step="0.05" value="0.96" style="width:100%">
-      <label for="voicePitch" style="display:block;margin:16px 0 6px;color:#bfeeff">Tono: <span id="voicePitchValue">0,82</span></label>
-      <input id="voicePitch" type="range" min="0.5" max="1.5" step="0.05" value="0.82" style="width:100%">
-      <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
-        <button id="testVoice" type="button">▶ Probar voz</button>
-        <button id="saveVoiceSettings" type="button">Guardar ajustes</button>
+
+      <div class="settings-section-title">GUÍA DE USO</div>
+      <div class="guide-content">
+        <div class="guide-item"><strong>Habla con naturalidad</strong><p>Escribe o pulsa el micrófono y habla. Puedes hacer preguntas, pedir explicaciones o continuar una conversación sin repetir todo el contexto.</p></div>
+        <div class="guide-item"><strong>Investiga y contrasta</strong><p>Cuando el tema necesite información actual o una investigación, JARVIS puede consultar fuentes y contrastar los datos.</p></div>
+        <div class="guide-item"><strong>Organiza tus conversaciones</strong><p>Usa «Nuevo chat» para empezar otro tema y «Proyecto» para agrupar conversaciones relacionadas. El historial se guarda en tu cuenta.</p></div>
+        <div class="guide-item"><strong>Usa la voz</strong><p>Pulsa el micrófono para hablar. JARVIS leerá sus respuestas si la lectura por voz está activada en tu navegador.</p></div>
       </div>
-      <p id="voiceStatus" class="small" aria-live="polite"></p>
+
+      <div class="settings-section-title">APARIENCIA DEL CHAT</div>
+      <label for="chatTheme" class="theme-label">Tema visual</label>
+      <select id="chatTheme" class="theme-select">
+        <option value="futuristic">Futurista · JARVIS</option>
+        <option value="midnight">Oscuro minimalista</option>
+        <option value="light">Claro</option>
+        <option value="violet">Violeta</option>
+        <option value="forest">Verde bosque</option>
+      </select>
+      <p class="small" style="text-align:left">El cambio se aplica al instante y se guarda en este dispositivo.</p>
+
       <div class="settings-section-title">COMPORTAMIENTO</div>
       <label class="setting-row"><span class="setting-copy"><strong>Leer respuestas en voz alta</strong><small>JARVIS hablará después de responder.</small></span><input id="settingSpeakReplies" type="checkbox" checked></label>
       <label class="setting-row"><span class="setting-copy"><strong>Enviar con Enter</strong><small>Envía el mensaje al pulsar Enter.</small></span><input id="settingEnterToSend" type="checkbox" checked></label>
-      <div class="settings-section-title">APARIENCIA</div>
       <label class="setting-row"><span class="setting-copy"><strong>Animaciones del reactor</strong><small>Activa los efectos de movimiento y pulso.</small></span><input id="settingReactorAnimations" type="checkbox" checked></label>
       <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap">
         <button id="resetSettings" type="button">Restablecer ajustes</button>
@@ -799,15 +860,29 @@
       document.getElementById("voiceStatus").textContent = "Ajustes guardados. JARVIS utilizará esta voz.";
     }
 
+    const CHAT_THEME_KEY = "jarvisChatTheme";
+    const CHAT_THEMES = ["futuristic","midnight","light","violet","forest"];
+    let currentChatTheme = "futuristic";
+    try {
+      const savedTheme = localStorage.getItem(CHAT_THEME_KEY);
+      if (CHAT_THEMES.includes(savedTheme)) currentChatTheme = savedTheme;
+    } catch (_) {}
+
+    function applyChatTheme(theme, save = true) {
+      currentChatTheme = CHAT_THEMES.includes(theme) ? theme : "futuristic";
+      document.body.dataset.theme = currentChatTheme;
+      const picker = document.getElementById("chatTheme");
+      if (picker) picker.value = currentChatTheme;
+      if (save) {
+        try { localStorage.setItem(CHAT_THEME_KEY, currentChatTheme); } catch (_) {}
+      }
+    }
+
     function openSettings() {
       document.getElementById("settingsModal").classList.remove("hidden-view");
-      loadJarvisVoices();
-      document.getElementById("voiceRate").value = jarvisVoiceSettings.rate;
-      document.getElementById("voicePitch").value = jarvisVoiceSettings.pitch;
-      updateVoiceSettingLabels();
-      document.getElementById("voiceStatus").textContent = "";
       document.getElementById("generalSettingsStatus").textContent = "";
       applyGeneralSettings();
+      applyChatTheme(currentChatTheme, false);
     }
 
     function speak(text) {
@@ -924,33 +999,21 @@
     document.getElementById("settingsModal").addEventListener("click", event => {
       if (event.target.id === "settingsModal") event.currentTarget.classList.add("hidden-view");
     });
-    document.getElementById("voiceSelect").addEventListener("change", applySelectedVoice);
-    document.getElementById("voiceRate").addEventListener("input", updateVoiceSettingLabels);
-    document.getElementById("voicePitch").addEventListener("input", updateVoiceSettingLabels);
-    document.getElementById("saveVoiceSettings").addEventListener("click", () => {
-      saveVoiceSettings();
-      saveGeneralSettings();
-    });
+    document.getElementById("chatTheme").addEventListener("change", event => applyChatTheme(event.target.value));
     ["settingSpeakReplies","settingEnterToSend","settingReactorAnimations"].forEach(id => {
       document.getElementById(id).addEventListener("change", saveGeneralSettings);
     });
     document.getElementById("resetSettings").addEventListener("click", () => {
-      jarvisVoiceSettings = { voiceURI:"", rate:0.96, pitch:0.82 };
       generalSettings = { speakReplies:true, enterToSend:true, reactorAnimations:true };
       try {
-        localStorage.removeItem(VOICE_SETTINGS_KEY);
         localStorage.removeItem(GENERAL_SETTINGS_KEY);
+        localStorage.removeItem(CHAT_THEME_KEY);
       } catch (_) {}
-      document.getElementById("voiceSelect").value = "";
+      applyChatTheme("futuristic", false);
       openSettings();
-      document.getElementById("voiceStatus").textContent = "Voz restablecida a los valores iniciales.";
-      document.getElementById("generalSettingsStatus").textContent = "Todos los ajustes se han restablecido.";
+      document.getElementById("generalSettingsStatus").textContent = "Ajustes restablecidos.";
     });
-    document.getElementById("testVoice").addEventListener("click", () => {
-      saveVoiceSettings();
-      window.speechSynthesis?.cancel();
-      speak("Hola. Soy JARVIS. Esta es la voz que utilizaré a partir de ahora.");
-    });
+    applyChatTheme(currentChatTheme, false);
     applyGeneralSettings();
     if ("speechSynthesis" in window) {
       loadJarvisVoices();
