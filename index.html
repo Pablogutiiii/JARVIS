@@ -147,6 +147,40 @@
     body[data-theme="midnight"] .settings-section-title,body[data-theme="violet"] .settings-section-title,body[data-theme="forest"] .settings-section-title{color:var(--accent);border-color:var(--border)}
     body[data-theme="midnight"] .memory-head p,body[data-theme="violet"] .memory-head p,body[data-theme="forest"] .memory-head p{color:#b9c3d1}
 
+    /* Temas alternativos: paletas más sobrias y naturales, sin brillos excesivos. */
+    body[data-theme="midnight"]{background:#151a22;color:#e1e6ed}
+    body[data-theme="midnight"] .sidebar{background:#10151c;border-color:#303a48}
+    body[data-theme="midnight"] .panel,body[data-theme="midnight"] .bubble.assistant{background:#1b222c;border-color:#303a48;box-shadow:0 8px 28px #0002}
+    body[data-theme="midnight"] .bubble.user{background:#303b4b;border-color:#465366}
+    body[data-theme="midnight"] button{background:#252f3c;color:#e1e6ed;border-color:#3c4859}
+    body[data-theme="midnight"] .orb{border-color:#8795a8;box-shadow:0 0 10px #8795a833}
+    body[data-theme="midnight"] .brand{text-shadow:none;color:#d5dde8}
+    body[data-theme="light"]{background:#eef0f2;color:#26313d}
+    body[data-theme="light"] .sidebar{background:#e5e9ed;border-color:#cbd2d9}
+    body[data-theme="light"] .panel,body[data-theme="light"] .bubble.assistant{background:#f8f9fa;border-color:#d4dbe2;box-shadow:0 5px 20px #25364a0d}
+    body[data-theme="light"] .bubble.user{background:#e1e8ef;border-color:#cbd5df}
+    body[data-theme="light"] button{background:#edf0f3;color:#344252;border-color:#cbd3dc}
+    body[data-theme="light"] .orb{border-color:#8297aa;box-shadow:0 0 10px #8297aa33}
+    body[data-theme="light"] .brand{text-shadow:none}
+    body[data-theme="violet"]{background:#211e27;color:#e8e1ed}
+    body[data-theme="violet"] .sidebar{background:#191720;border-color:#484052}
+    body[data-theme="violet"] .panel,body[data-theme="violet"] .bubble.assistant{background:#292530;border-color:#484052;box-shadow:0 8px 26px #0002}
+    body[data-theme="violet"] .bubble.user{background:#403849;border-color:#655a70}
+    body[data-theme="violet"] button{background:#332e3a;color:#e8e1ed;border-color:#554b60}
+    body[data-theme="violet"] .orb{border-color:#a99bb5;box-shadow:0 0 10px #a99bb533}
+    body[data-theme="violet"] .brand{text-shadow:none;color:#e1d7e9}
+    body[data-theme="forest"]{background:#1c2420;color:#e0e9e2}
+    body[data-theme="forest"] .sidebar{background:#141c17;border-color:#3b5143}
+    body[data-theme="forest"] .panel,body[data-theme="forest"] .bubble.assistant{background:#222d26;border-color:#3b5143;box-shadow:0 8px 26px #0002}
+    body[data-theme="forest"] .bubble.user{background:#34483a;border-color:#506b57}
+    body[data-theme="forest"] button{background:#29392e;color:#e0e9e2;border-color:#4a6250}
+    body[data-theme="forest"] .orb{border-color:#9bb5a0;box-shadow:0 0 10px #9bb5a033}
+    body[data-theme="forest"] .brand{text-shadow:none;color:#d7e5d9}
+    body[data-theme="midnight"] .status,body[data-theme="violet"] .status,body[data-theme="forest"] .status{color:var(--accent-soft)}
+    body[data-theme="midnight"] .bubble,body[data-theme="violet"] .bubble,body[data-theme="forest"] .bubble{color:#e8edf2}
+    body[data-theme="midnight"] .welcome,body[data-theme="violet"] .welcome,body[data-theme="forest"] .welcome{color:#b9c3cc}
+    body[data-theme="midnight"] .brand,body[data-theme="violet"] .brand,body[data-theme="forest"] .brand{letter-spacing:3px}
+    body[data-theme="midnight"] .orb,body[data-theme="light"] .orb,body[data-theme="violet"] .orb,body[data-theme="forest"] .orb{filter:saturate(.65)}
     body.no-reactor-motion .orb{animation:none!important}
     body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
