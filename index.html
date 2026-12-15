@@ -15,9 +15,9 @@
     button:disabled{opacity:.5;cursor:not-allowed}
     .app{display:flex;height:100vh;min-height:520px;overflow:hidden}
     .sidebar{width:285px;flex-shrink:0;background:rgba(0,12,24,.96);border-right:1px solid #087caa;display:flex;flex-direction:column;padding:15px;gap:12px;transition:width .2s,padding .2s;overflow:hidden}
-    .sidebar.hidden{width:58px;min-width:58px;padding:15px 8px;border-right:1px solid #087caa;gap:12px}.sidebar.hidden .brand,.sidebar.hidden .side-actions,.sidebar.hidden .project-filter,.sidebar.hidden .side-label,.sidebar.hidden .history-list,.sidebar.hidden .account{display:none}.sidebar.hidden .sidebar-head{justify-content:center}
-    .sidebar-head{display:flex;align-items:center;justify-content:flex-start;min-width:0;min-height:42px;gap:14px;padding-left:0}
-    .brand{font-size:20px;letter-spacing:4px;text-align:center;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
+    .sidebar.hidden{width:58px;min-width:58px;padding:15px 8px;border-right:1px solid #087caa;gap:12px}.sidebar.hidden .brand,.sidebar.hidden .side-actions,.sidebar.hidden .project-filter,.sidebar.hidden .side-label,.sidebar.hidden .history-list,.sidebar.hidden .account{display:none}.sidebar.hidden .sidebar-head{justify-content:center;padding-left:0}
+    .sidebar-head{display:flex;align-items:center;justify-content:flex-start;min-width:0;min-height:42px;gap:14px;padding-left:42px}
+    .brand{flex:1;min-width:0;font-size:20px;letter-spacing:4px;text-align:center;white-space:nowrap;padding:8px 0 14px;text-shadow:0 0 14px #00bfff}
     .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .side-actions button{font-size:13px;padding:10px 5px}
     #openMemories{grid-column:1/-1}
@@ -678,7 +678,6 @@
 
     document.getElementById("newChat").addEventListener("click", startNewChat);
     document.getElementById("newProject").addEventListener("click", createProject);
-    document.getElementById("openMemories").addEventListener("click", openMemories);
     document.getElementById("closeMemories").addEventListener("click", closeMemories);
     document.getElementById("memoryModal").addEventListener("click", event => {
       if (event.target.id === "memoryModal") closeMemories();
