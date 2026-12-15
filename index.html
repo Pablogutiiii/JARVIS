@@ -631,13 +631,42 @@
         .trim();
     }
 
+    let selectedJarvisVoice = null;
+    let availableJarvisVoices = [];
+
+    function chooseMaleSpanishVoice() {
+      if (!("speechSynthesis" in window)) return null;
+      availableJarvisVoices = window.speechSynthesis.getVoices() || [];
+      const spanishVoices = availableJarvisVoices.filter(voice =>
+        /^es(-|_)/i.test(voice.lang || "") || /spanish|español/i.test(voice.name || "")
+      );
+      const maleVoice = spanishVoices.find(voice =>
+        /\b(alvaro|álvaro|pablo|jorge|diego|raul|raúl|male|masculin|hombre)\b/i.test(voice.name || "")
+      );
+      selectedJarvisVoice = maleVoice || spanishVoices.find(voice => /es-ES/i.test(voice.lang)) || spanishVoices[0] || null;
+      return selectedJarvisVoice;
+    }
+
+    if ("speechSynthesis" in window) {
+      chooseMaleSpanishVoice();
+      window.speechSynthesis.addEventListener?.("voiceschanged", chooseMaleSpanishVoice);
+    }
+
     function speak(text) {
       const reactor = document.querySelector(".reactor");
       if (!("speechSynthesis" in window)) return;
       const clean = cleanTextForSpeech(text);
       if (!clean) return;
       const speech = new SpeechSynthesisUtterance(clean);
-      speech.lang = "es-ES"; speech.rate = 1; speech.pitch = .9;
+      const voice = selectedJarvisVoice || chooseMaleSpanishVoice();
+      if (voice) {
+        speech.voice = voice;
+        speech.lang = voice.lang || "es-ES";
+      } else {
+        speech.lang = "es-ES";
+      }
+      speech.rate = 0.96;
+      speech.pitch = 0.82;
       speech.onstart = () => reactor?.classList.add("is-speaking");
       speech.onend = () => reactor?.classList.remove("is-speaking");
       speech.onerror = () => reactor?.classList.remove("is-speaking");
