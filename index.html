@@ -493,7 +493,7 @@
       try {
         if (!currentConversationId) await createConversation(clean);
         await saveMessage("user", clean);
-        const formatRule = "Responde siempre en texto sencillo y natural. No uses Markdown, títulos, encabezados, listas con guiones, tablas, negritas, cursivas, asteriscos, almohadillas, barras ni adornos. Evita los signos de puntuación y los símbolos. Escribe frases normales y separa las ideas con saltos de línea si hace falta. Usa únicamente los signos que sean imprescindibles para evitar confusiones, como los de una pregunta o los operadores de una operación matemática. No expliques estas instrucciones.";
+        const formatRule = "Responde siempre en texto sencillo y natural. No uses Markdown, títulos, encabezados, listas con guiones, tablas, negritas, cursivas, asteriscos, almohadillas, barras ni adornos. Utiliza comas y puntos de forma natural para separar las ideas y construir frases claras. No escribas todo seguido ni elimines la puntuación. Mantén un estilo cercano y fácil de entender. No expliques estas instrucciones.";
         const relevantMemories = memories.filter(item =>
           item.memory_key.startsWith("global_") ||
           (currentProjectId && item.memory_key.startsWith("project_" + currentProjectId + "_"))
@@ -540,7 +540,7 @@
           .replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/, "")
           .replace(/\|/g, " ")
           .replace(/[＊*_#~]/g, "")
-          .replace(/[.,;:…()[\]{}"'“”‘’<>]/g, "")
+          .replace(/[;:…()[\]{}"'“”‘’<>]/g, "")
           .replace(/\s+/g, " ")
           .trim()
         )
