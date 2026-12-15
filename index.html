@@ -997,25 +997,49 @@
     }
 
     function loadJarvisVoices() {
-      if (!("speechSynthesis" in window)) return;
-      availableJarvisVoices = window.speechSynthesis.getVoices() || [];
-      const savedVoice = availableJarvisVoices.find(voice => (voice.voiceURI || voice.name) === jarvisVoiceSettings.voiceURI);
-      selectedJarvisVoice = savedVoice || getBestSpanishVoice(availableJarvisVoices);
       const select = document.getElementById("voiceSelect");
+      const status = document.getElementById("voiceStatus");
       if (!select) return;
+      if (!("speechSynthesis" in window)) {
+        select.replaceChildren();
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Voces no compatibles con este navegador";
+        option.disabled = true;
+        option.selected = true;
+        select.appendChild(option);
+        if (status) status.textContent = "Este navegador no ofrece selección de voces. Puede seguir utilizando la voz predeterminada del dispositivo.";
+        return;
+      }
+
       const previous = select.value || jarvisVoiceSettings.voiceURI;
+      availableJarvisVoices = window.speechSynthesis.getVoices() || [];
       select.replaceChildren();
-      if (!availableJarvisVoices.length) return;
+
+      if (!availableJarvisVoices.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Cargando voces del dispositivo…";
+        option.disabled = true;
+        option.selected = true;
+        select.appendChild(option);
+        selectedJarvisVoice = null;
+        if (status) status.textContent = "El navegador todavía no ha entregado la lista de voces. Espere un momento o vuelva a abrir Ajustes.";
+        return;
+      }
+
       availableJarvisVoices.forEach((voice, index) => {
         const option = document.createElement("option");
         option.value = voice.voiceURI || voice.name || String(index);
         option.textContent = voice.name + " (" + voice.lang + ")" + (voice.default ? " · predeterminada" : "");
         select.appendChild(option);
       });
+
       const savedExists = availableJarvisVoices.some(voice => (voice.voiceURI || voice.name) === previous);
       const preferred = getBestSpanishVoice(availableJarvisVoices);
       select.value = savedExists ? previous : (preferred?.voiceURI || preferred?.name || availableJarvisVoices[0].voiceURI || availableJarvisVoices[0].name);
       applySelectedVoice();
+      if (status) status.textContent = availableJarvisVoices.length + " voces disponibles en este dispositivo.";
     }
 
     function applySelectedVoice() {
@@ -1044,6 +1068,16 @@
 
     function saveVoiceSettings() {
       const select = document.getElementById("voiceSelect");
+      if (!select || !select.value) {
+        document.getElementById("voiceStatus").textContent = "Aún no hay voces disponibles para seleccionar. La velocidad y el tono sí se pueden guardar.";
+        jarvisVoiceSettings = {
+          ...jarvisVoiceSettings,
+          rate: Number(document.getElementById("voiceRate").value),
+          pitch: Number(document.getElementById("voicePitch").value)
+        };
+        try { localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(jarvisVoiceSettings)); } catch (_) {}
+        return;
+      }
       jarvisVoiceSettings = {
         voiceURI: select.value,
         rate: Number(document.getElementById("voiceRate").value),
