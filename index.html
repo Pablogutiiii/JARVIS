@@ -207,6 +207,30 @@
     body[data-theme="light"]{--led:#5594cf;--led-soft:rgba(65,125,185,.18)}
     body[data-theme="neutral"]{--led-soft:rgba(170,184,202,.2)}
 
+
+    /* LED perimetral aplicado a todos los elementos visibles de la interfaz. */
+    .sidebar,.sidebar-head,.side-actions,.project-filter,.history-list,.history-row,.history-item,
+    .account,.topbar,.topbar-brand,.panel,.messages,.bubble,.composer,.composer input,
+    .composer button,.auth-card,.auth-card input,.password-wrap,.auth-buttons button,
+    .memory-card,.memory-head,.memory-list,.memory-item,.memory-actions button,
+    .settings-card,.settings-section-title,.setting-row,.guide-content,.guide-item,
+    .theme-select,#status,#syncStatus,#welcomePanel,#reactorGlass,#reactorSteel,
+    #reactorLight,#reactorSoftGlow,#generalSettingsStatus{
+      border-color:var(--border,#087caa)!important;
+      box-shadow:0 0 7px var(--led-soft,rgba(0,207,255,.28)),
+                 inset 0 0 4px var(--led-soft,rgba(0,207,255,.14))!important;
+    }
+    .sidebar{box-shadow:inset -1px 0 10px var(--led-soft,rgba(0,207,255,.28))!important}
+    .panel{box-shadow:0 0 13px var(--led-soft,rgba(0,207,255,.32)),
+                         inset 0 0 8px var(--led-soft,rgba(0,207,255,.16))!important}
+    .history-item:hover,.history-item.active,button:hover,
+    .composer input:focus,.auth-card input:focus,.project-filter:focus,.theme-select:focus{
+      box-shadow:0 0 11px var(--led-soft,rgba(0,207,255,.42)),
+                 inset 0 0 5px var(--led-soft,rgba(0,207,255,.2))!important;
+    }
+    body[data-theme="light"]{--led:#5594cf;--led-soft:rgba(65,125,185,.24)}
+    body[data-theme="neutral"]{--led:#aab8ca;--led-soft:rgba(170,184,202,.25)}
+
     body.no-reactor-motion .orb{animation:none!important}
     body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
