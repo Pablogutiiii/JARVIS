@@ -356,6 +356,25 @@
       }
     }
 
+    async function generateConversationTitle(firstMessage, assistantReply) {
+      const promptText = "Crea un título breve y claro en español para esta conversación. Debe describir el tema principal, no ser una frase completa, tener entre 3 y 7 palabras y un máximo de 50 caracteres. Devuelve únicamente el título, sin comillas ni explicaciones.\nMensaje del usuario: " + firstMessage + "\nRespuesta de JARVIS: " + assistantReply;
+      const response = await fetch(API_URL, {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({message:promptText,history:[]})
+      });
+      if (!response.ok) throw new Error("No se pudo generar el título");
+      const data = await response.json();
+      const raw = String(data.response || data.answer || data.reply || "").trim();
+      const title = raw.split("\n")[0].replace(/^["'“”]+|["'“”]+$/g,"").replace(/^[#*\s]+|[*\s]+$/g,"").trim().slice(0,50);
+      if (!title) return;
+      const {error} = await db.from("conversations").update({title}).eq("id",currentConversationId);
+      if (error) throw error;
+      const conversation = conversations.find(item => item.id === currentConversationId);
+      if (conversation) conversation.title = title;
+      renderHistory();
+    }
+
     async function createConversation(firstMessage) {
       const title = (firstMessage || "Nuevo chat").trim().slice(0,  fifty());
       const { data, error } = await db.from("conversations").insert({
@@ -483,6 +502,7 @@
 
     async function sendMessage(text) {
       if (!text.trim() || !currentUser) return;
+      const isNewConversation = !currentConversationId;
       messageInput.value = "";
       window.speechSynthesis?.cancel();
       document.querySelector(".reactor")?.classList.remove("is-speaking");
@@ -512,6 +532,10 @@
         const answer = cleanAssistantResponse(rawAnswer);
         addBubble("assistant", answer);
         await saveMessage("assistant", answer);
+        if (isNewConversation) {
+          try { await generateConversationTitle(clean, answer); }
+          catch (error) { console.warn("No se pudo generar el título de la conversación", error); }
+        }
         extractMemories(clean, answer).catch(error => console.warn("No se pudo actualizar la memoria", error));
         history.push({role:"user",content:clean},{role:"assistant",content:answer});
         if (history.length > 20) history = history.slice(-20);
