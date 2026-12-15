@@ -1221,37 +1221,99 @@
     });
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micButton = document.getElementById("mic");
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
-      recognition.lang = "es-ES"; recognition.continuous = true; recognition.interimResults = true;
-      let voiceTranscript = "";
-      document.getElementById("mic").addEventListener("click", () => {
-        window.speechSynthesis?.cancel();
-        voiceTranscript = "";
-        try { recognition.start(); setStatus("ESCUCHANDO..."); }
-        catch (_) { setStatus("EL MICRÓFONO YA ESTÁ ACTIVO"); }
-      });
-      recognition.onresult = event => {
-        let finalText = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const part = event.results[i][0].transcript;
-          if (event.results[i].isFinal) finalText += part + " ";
+      recognition.lang = "es-ES";
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      let isListening = false;
+      let finalTranscript = "";
+      let recognitionHadError = false;
+
+      function resetMicrophoneButton() {
+        isListening = false;
+        micButton.classList.remove("listening");
+        micButton.textContent = "🎙️";
+        micButton.title = "Hablar";
+      }
+
+      micButton.addEventListener("click", () => {
+        if (isListening) {
+          recognition.stop();
+          return;
         }
-        if (finalText) voiceTranscript += finalText;
+
+        if (!currentUser) {
+          setStatus("INICIE SESIÓN PARA HABLAR");
+          return;
+        }
+
+        window.speechSynthesis?.cancel();
+        finalTranscript = "";
+        recognitionHadError = false;
+        messageInput.value = "";
+        try {
+          recognition.start();
+          isListening = true;
+          micButton.classList.add("listening");
+          micButton.textContent = "■";
+          micButton.title = "Terminar dictado";
+          setStatus("ESCUCHANDO...");
+        } catch (error) {
+          resetMicrophoneButton();
+          setStatus("NO SE PUDO INICIAR EL MICRÓFONO");
+          console.error("Error al iniciar el reconocimiento:", error);
+        }
+      });
+
+      recognition.onresult = event => {
+        let interimTranscript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          const transcript = result[0]?.transcript || "";
+          if (result.isFinal) {
+            if (i >= event.resultIndex) finalTranscript += transcript + " ";
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+        messageInput.value = (finalTranscript + interimTranscript).trim();
       };
-      recognition.onerror = () => {
-        voiceTranscript = "";
-        setStatus("NO SE HA PODIDO ESCUCHAR");
+
+      recognition.onerror = event => {
+        recognitionHadError = true;
+        const messages = {
+          "not-allowed": "PERMITA EL ACCESO AL MICRÓFONO",
+          "service-not-allowed": "EL NAVEGADOR BLOQUEÓ EL MICRÓFONO",
+          "no-speech": "NO SE DETECTÓ VOZ",
+          "audio-capture": "NO SE ENCONTRÓ UN MICRÓFONO",
+          "network": "FALLO DE RED EN EL RECONOCIMIENTO"
+        };
+        setStatus(messages[event.error] || "ERROR DE RECONOCIMIENTO DE VOZ");
+        console.warn("Error de reconocimiento de voz:", event.error);
       };
+
       recognition.onend = () => {
-        const spoken = voiceTranscript.trim();
-        voiceTranscript = "";
-        if (spoken) sendMessage(spoken);
-        else if (statusBox.textContent === "ESCUCHANDO...") setStatus("JARVIS ACTIVO");
+        const spoken = finalTranscript.trim();
+        resetMicrophoneButton();
+
+        if (spoken && !recognitionHadError) {
+          messageInput.value = spoken;
+          setStatus("PROCESANDO DICTADO...");
+          sendMessage(spoken);
+        } else if (!recognitionHadError) {
+          messageInput.value = "";
+          setStatus("NO SE HA DETECTADO NINGUNA FRASE");
+        }
+        finalTranscript = "";
       };
     } else {
-      document.getElementById("mic").disabled = true;
-      document.getElementById("mic").title = "Voz no compatible con este navegador";
+      micButton.disabled = true;
+      micButton.title = "El reconocimiento de voz no es compatible con este navegador";
+      setStatus("RECONOCIMIENTO DE VOZ NO COMPATIBLE");
     }
 
     db.auth.onAuthStateChange((_event, session) => {
