@@ -181,6 +181,32 @@
     body[data-theme="midnight"] .welcome,body[data-theme="violet"] .welcome,body[data-theme="forest"] .welcome{color:#b9c3cc}
     body[data-theme="midnight"] .brand,body[data-theme="violet"] .brand,body[data-theme="forest"] .brand{letter-spacing:3px}
     body[data-theme="midnight"] .orb,body[data-theme="light"] .orb,body[data-theme="violet"] .orb,body[data-theme="forest"] .orb{filter:saturate(.65)}
+
+    /* Tres temas sencillos y una iluminación LED fina en los contornos. */
+    body[data-theme="futuristic"]{--led:#00cfff;--led-soft:rgba(0,207,255,.34);--accent:#00d9ff;--accent-soft:#a8efff;--border:#087caa;--control-bg:#061827;--text:#eafaff}
+    body[data-theme="neutral"]{--led:#aab8ca;--led-soft:rgba(170,184,202,.22);--accent:#aab8ca;--accent-soft:#e0e7f0;--border:#46556b;--control-bg:#171e2a;--text:#edf2f8;background:#10151e;color:#cbd5e1}
+    body[data-theme="neutral"] .sidebar{background:#0b1018;border-color:#354154}
+    body[data-theme="neutral"] .panel,body[data-theme="neutral"] .bubble.assistant{background:rgba(23,30,42,.94);border-color:#354154;box-shadow:none}
+    body[data-theme="neutral"] .bubble.user{background:#293548;border-color:#52627a}
+    body[data-theme="neutral"] button{background:#222d3d;color:#e3eaf4;border-color:#52627a}
+    body[data-theme="neutral"] .status{color:#aab8ca}
+    body[data-theme="neutral"] .orb{border-color:#a7b5c8;box-shadow:0 0 22px #73839b}
+    body[data-theme="neutral"] .welcome,body[data-theme="neutral"] .guide-item p{color:#b6c2d2}
+    /* Luz perimetral discreta en paneles, controles, tarjetas y separadores. */
+    .sidebar,.panel,.bubble,.auth-card,.memory-card,.memory-item,.guide-item,.setting-row,
+    .composer input,.auth-card input,.theme-select,button,.settings-section-title,.account{
+      border-color:var(--border,#087caa);
+      box-shadow:0 0 5px var(--led-soft,rgba(0,207,255,.22)),inset 0 0 3px var(--led-soft,rgba(0,207,255,.12));
+      transition:border-color .2s ease,box-shadow .2s ease;
+    }
+    .sidebar{box-shadow:inset -1px 0 8px var(--led-soft,rgba(0,207,255,.22))}
+    .panel{box-shadow:0 0 12px var(--led-soft,rgba(0,207,255,.22)),inset 0 0 8px var(--led-soft,rgba(0,207,255,.12))}
+    button:hover,.composer input:focus,.auth-card input:focus,.theme-select:focus{
+      box-shadow:0 0 9px var(--led-soft,rgba(0,207,255,.38)),inset 0 0 5px var(--led-soft,rgba(0,207,255,.16))
+    }
+    body[data-theme="light"]{--led:#5594cf;--led-soft:rgba(65,125,185,.18)}
+    body[data-theme="neutral"]{--led-soft:rgba(170,184,202,.2)}
+
     body.no-reactor-motion .orb{animation:none!important}
     body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
@@ -297,10 +323,8 @@
       <label for="chatTheme" class="theme-label">Tema visual</label>
       <select id="chatTheme" class="theme-select">
         <option value="futuristic">Futurista · JARVIS</option>
-        <option value="midnight">Oscuro minimalista</option>
+        <option value="neutral">Neutro</option>
         <option value="light">Claro</option>
-        <option value="violet">Violeta</option>
-        <option value="forest">Verde bosque</option>
       </select>
       <p class="small" style="text-align:left">El cambio se aplica al instante y se guarda en este dispositivo.</p>
 
@@ -903,11 +927,12 @@
     }
 
     const CHAT_THEME_KEY = "jarvisChatTheme";
-    const CHAT_THEMES = ["futuristic","midnight","light","violet","forest"];
+    const CHAT_THEMES = ["futuristic","neutral","light"];
     let currentChatTheme = "futuristic";
     try {
       const savedTheme = localStorage.getItem(CHAT_THEME_KEY);
       if (CHAT_THEMES.includes(savedTheme)) currentChatTheme = savedTheme;
+      else if (savedTheme === "midnight" || savedTheme === "violet" || savedTheme === "forest") currentChatTheme = "neutral";
     } catch (_) {}
 
     function applyChatTheme(theme, save = true) {
