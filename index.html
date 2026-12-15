@@ -1118,9 +1118,10 @@
       speech.onend = () => reactor?.classList.remove("is-speaking");
       speech.onerror = () => reactor?.classList.remove("is-speaking");
 
-      synth.speak(speech);
-      // Algunos navegadores dejan la síntesis pausada tras cancelar una locución anterior.
+      // Reactivar primero el motor evita que la primera locución quede esperando
+      // en navegadores que conservan el estado pausado tras una cancelación.
       if (synth.paused) synth.resume();
+      synth.speak(speech);
     }
 
     async function enterApp(user) {
