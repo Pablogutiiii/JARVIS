@@ -67,7 +67,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (text.length > 2000) return false
         val root = rootInActiveWindow ?: return false
         val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        if (!focused.isEditable || !focused.isFocused) return false
+        if (!focused.isEditable || !focused.isFocused || focused.isPassword) return false
         val args = android.os.Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
