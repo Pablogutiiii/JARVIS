@@ -472,6 +472,7 @@
           <div class="guide-panel" aria-hidden="true">
             <p>También puedes dar algunas órdenes directamente, sin esperar una respuesta del modelo. Por ejemplo: «Nuevo chat», «Abre ajustes», «Abre recuerdos», «Crea proyecto Física», «Abre proyecto Física» o «Abre chat Matemáticas».</p>
             <p>En la aplicación Android también puedes decir «Abre YouTube» o el nombre de otra aplicación instalada. Para evitar abrir algo equivocado, JARVIS solo ejecuta la orden cuando encuentra una coincidencia clara. Estas órdenes se procesan en el dispositivo o en la interfaz.</p>
+            <p>También puede decir «Pon música», «Pon [nombre de canción]», «Reproduce [nombre de canción]» o «Pon [nombre de canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. Por las limitaciones de Android y de Spotify, normalmente tendrá que elegir el resultado y pulsar reproducir; JARVIS no inicia automáticamente cualquier canción.</p>
           </div>
         </section>
       </div>
@@ -1012,8 +1013,8 @@
       let reply = "";
       let action = null;
 
-      const spotifyTrackMatch = String(rawText).trim().match(/^(?:pon|reproduce|busca|ponme)\\s+(.+?)\\s+(?:en|con)\\s+spotify[.!?]*$/i);
-      const playTrackMatch = !spotifyTrackMatch && String(rawText).trim().match(/^(?:reproduce|pon|ponme)\\s+(.+)$/i);
+      const spotifyTrackMatch = String(rawText).trim().match(/^(?:pon|reproduce|busca|ponme)\s+(.+?)\s+(?:en|con)\s+spotify[.!?]*$/i);
+      const playTrackMatch = !spotifyTrackMatch && String(rawText).trim().match(/^(?:reproduce|pon|ponme)\s+(.+)$/i);
       const spotifyAppMatch = /^(pon musica|ponme musica|abre spotify|inicia spotify|reproduce musica)$/.test(normalized);
       if (spotifyTrackMatch || playTrackMatch || spotifyAppMatch) {
         const requestedTrack = spotifyTrackMatch?.[1] || playTrackMatch?.[1] || "";
