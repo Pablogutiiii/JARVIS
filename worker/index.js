@@ -1,3 +1,6 @@
+// ARCHIVO LEGACY: NO ES EL WORKER DE PRODUCCIÓN ACTUAL.
+// Su formato de entrada Gemini no coincide con el contrato que usa index.html.
+// No lo despliegues sobre jarvis-ai sin sincronizar primero el backend real de Cloudflare.
 const ALLOWED_ORIGIN = "https://pablogutiiii.github.io";
 const MODEL = "gemini-2.5-flash";
 
