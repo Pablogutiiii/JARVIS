@@ -22,6 +22,8 @@ La clase `JarvisAndroid` expone a la página de JARVIS:
 
 - `JarvisAndroid.pickContact()`: abre el selector de contactos de Android. El usuario elige un contacto; la aplicación no solicita permiso para leer toda la agenda.
 - `JarvisAndroid.launchApplication(packageName)`: intenta abrir una aplicación instalada a partir de su identificador de paquete.
+- `JarvisAndroid.getLaunchableApplications()`: devuelve las aplicaciones que Android permite iniciar. La interfaz muestra un selector para abrirlas.
+- El reconocimiento de voz puede solicitar permiso de micrófono en Android; la app solo concede captura de audio al dominio HTTPS de JARVIS.
 
 Al seleccionar un contacto, la página recibe el resultado mediante `window.onJarvisContactPicked({name, phone})`.
 
@@ -34,4 +36,4 @@ Al seleccionar un contacto, la página recibe el resultado mediante `window.onJa
 
 ## Estado actual
 
-Este es el primer esqueleto compilable. La interfaz web se muestra dentro de Android y el puente nativo está preparado, pero todavía falta añadir controles visibles en el chat para seleccionar contactos y solicitar la apertura de aplicaciones. La sincronización de ajustes locales de voz entre navegador y Android también queda pendiente.
+La primera versión compilable ya incluye el selector nativo de aplicaciones instaladas y la gestión del permiso de micrófono. El selector de contactos está preparado en el puente, pero aún no tiene un control visible en el chat. Las preferencias de voz, tema y otros ajustes guardados en `localStorage` siguen siendo locales a cada dispositivo; para compartirlos entre web y Android hace falta una capa de ajustes en Supabase y probarla con la cuenta del usuario.
