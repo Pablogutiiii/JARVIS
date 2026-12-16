@@ -74,6 +74,18 @@
     .auth-buttons button{flex:1}
     .auth-message{min-height:35px;color:#00ff9d;font-size:13px;margin-top:12px}
     .hidden-view{display:none!important}
+    .voice-enroll-screen{position:fixed;inset:0;z-index:20;background:rgba(0,5,12,.97);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+    .voice-enroll-card{width:100%;max-width:620px;max-height:94vh;overflow:auto;padding:25px;border:1px solid #087caa;border-radius:18px;background:#041625;box-shadow:0 0 35px #006b9c66;text-align:center}
+    .voice-enroll-card h2{margin:0 0 8px;letter-spacing:3px}
+    .voice-enroll-card p{color:#9fc2d1;font-size:13px;line-height:1.55}
+    .voice-phrase{margin:12px 0;padding:13px;border:1px solid #16465d;border-radius:11px;background:rgba(0,15,30,.8);text-align:left}
+    .voice-phrase strong{display:block;color:#bfeeff;font-size:13px;margin-bottom:7px}
+    .voice-phrase q{display:block;color:#eafaff;font-size:15px;line-height:1.5;margin:7px 0 11px}
+    .voice-phrase button{width:100%}
+    .voice-enroll-status{min-height:22px;color:#00ff9d;font-size:12px;margin:10px 0}
+    .voice-enroll-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+    .voice-enroll-actions button{min-width:145px}
+    .voice-privacy{font-size:11px!important;color:#7295a8!important}
     .memory-modal{position:fixed;inset:0;z-index:1200;background:rgba(0,5,12,.82);display:flex;align-items:center;justify-content:center;padding:16px}
     .memory-card{width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:20px;border:1px solid #087caa;border-radius:16px;background:#041625;box-shadow:0 0 35px #006b9c66}
     .memory-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -480,6 +492,19 @@
         <button id="signUp">Crear cuenta</button>
       </div>
       <div class="auth-message" id="authMessage"></div>
+    </div>
+  </div>
+
+  <div class="voice-enroll-screen hidden-view" id="voiceEnrollScreen">
+    <div class="voice-enroll-card">
+      <h2>CONFIGURACIÓN DE VOZ</h2>
+      <p>Antes de utilizar JARVIS, registre su voz. Lea cada frase con naturalidad y grabe una muestra completa. No necesita imitar ninguna voz ni forzar el tono.</p>
+      <div class="voice-phrase"><strong>FRASE 1 · PRESENTACIÓN</strong><q>Hola JARVIS, soy yo. Quiero configurar mi perfil de voz.</q><button type="button" class="voice-record-button" data-index="0">Grabar frase 1</button></div>
+      <div class="voice-phrase"><strong>FRASE 2 · PETICIÓN</strong><q>JARVIS, prepara mi agenda y dime qué tareas tengo pendientes.</q><button type="button" class="voice-record-button" data-index="1">Grabar frase 2</button></div>
+      <div class="voice-phrase"><strong>FRASE 3 · CONVERSACIÓN</strong><q>Buenos días. Hoy quiero consultar información y organizar mi día.</q><button type="button" class="voice-record-button" data-index="2">Grabar frase 3</button></div>
+      <div class="voice-enroll-status" id="voiceEnrollStatus" aria-live="polite">0 de 3 frases grabadas</div>
+      <div class="voice-enroll-actions"><button type="button" id="finishVoiceEnrollment" disabled>Guardar y continuar</button><button type="button" id="cancelVoiceEnrollment">Cerrar sesión</button></div>
+      <p class="voice-privacy">Las muestras se guardan en el almacenamiento local de este dispositivo. No se envían a la nube. El reconocimiento biométrico real se activará al integrar y validar el modelo de comparación de voz.</p>
     </div>
   </div>
 
@@ -1237,20 +1262,135 @@
       return true;
     }
 
-    async function enterApp(user) {
-      if (currentUser?.id === user.id && authScreen.classList.contains("hidden-view")) return;
-      currentUser = user;
+    const voiceEnrollmentScreen = document.getElementById("voiceEnrollScreen");
+    const voiceEnrollStatus = document.getElementById("voiceEnrollStatus");
+    const finishVoiceEnrollment = document.getElementById("finishVoiceEnrollment");
+    let voiceEnrollmentUserId = null, activeVoiceRecorder = null, activeVoiceStream = null, activeVoiceChunks = [], activeVoiceIndex = null, voiceEnrollmentDbPromise = null;
+
+    function openVoiceEnrollmentDb() {
+      if (voiceEnrollmentDbPromise) return voiceEnrollmentDbPromise;
+      voiceEnrollmentDbPromise = new Promise((resolve,reject) => {
+        const request = indexedDB.open("jarvis-voice-enrollment",1);
+        request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("profiles")) request.result.createObjectStore("profiles",{keyPath:"userId"}); };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("No se pudo abrir el almacenamiento local"));
+      });
+      return voiceEnrollmentDbPromise;
+    }
+    async function readVoiceEnrollment(userId) {
+      const database = await openVoiceEnrollmentDb();
+      return new Promise((resolve,reject) => {
+        const request = database.transaction("profiles","readonly").objectStore("profiles").get(userId);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+      });
+    }
+    async function saveVoiceEnrollment(profile) {
+      const database = await openVoiceEnrollmentDb();
+      return new Promise((resolve,reject) => {
+        const request = database.transaction("profiles","readwrite").objectStore("profiles").put(profile);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+    function updateVoiceEnrollmentProgress(profile) {
+      const clips = profile?.clips || {};
+      const count = Object.values(clips).filter(Boolean).length;
+      voiceEnrollStatus.textContent = count + " de 3 frases grabadas";
+      finishVoiceEnrollment.disabled = count !== 3;
+      document.querySelectorAll(".voice-record-button").forEach(button => {
+        const index = button.dataset.index;
+        button.textContent = clips[index] ? "Volver a grabar frase " + (Number(index)+1) : "Grabar frase " + (Number(index)+1);
+      });
+    }
+    async function beginVoiceEnrollment(userId) {
+      voiceEnrollmentUserId = userId;
       authScreen.classList.add("hidden-view");
+      voiceEnrollmentScreen.classList.remove("hidden-view");
+      try { updateVoiceEnrollmentProgress(await readVoiceEnrollment(userId)); }
+      catch (error) { voiceEnrollStatus.textContent = "No se pudo acceder al almacenamiento local: " + error.message; }
+    }
+    async function startVoicePhrase(index,button) {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        voiceEnrollStatus.textContent = "Este navegador no permite grabar audio. Abra JARVIS desde la aplicación Android o un navegador compatible.";
+        return;
+      }
+      try {
+        activeVoiceStream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+        const options = {};
+        if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) options.mimeType = "audio/webm;codecs=opus";
+        else if (MediaRecorder.isTypeSupported("audio/mp4")) options.mimeType = "audio/mp4";
+        activeVoiceRecorder = new MediaRecorder(activeVoiceStream,options);
+        activeVoiceChunks = []; activeVoiceIndex = index;
+        activeVoiceRecorder.ondataavailable = event => { if (event.data?.size) activeVoiceChunks.push(event.data); };
+        activeVoiceRecorder.onstop = async () => {
+          try {
+            const blob = new Blob(activeVoiceChunks,{type:activeVoiceRecorder.mimeType || "audio/webm"});
+            if (blob.size < 3000) throw new Error("La grabación es demasiado corta. Inténtelo de nuevo.");
+            const profile = await readVoiceEnrollment(voiceEnrollmentUserId) || {userId:voiceEnrollmentUserId,clips:{},completed:false};
+            profile.clips[String(activeVoiceIndex)] = blob; profile.completed = false;
+            await saveVoiceEnrollment(profile); updateVoiceEnrollmentProgress(profile);
+            voiceEnrollStatus.textContent = "Frase guardada en este dispositivo. " + Object.keys(profile.clips).length + " de 3 completadas.";
+          } catch (error) { voiceEnrollStatus.textContent = error.message || "No se pudo guardar la grabación."; }
+          finally {
+            activeVoiceStream?.getTracks().forEach(track => track.stop());
+            activeVoiceStream = null; activeVoiceRecorder = null;
+            button.textContent = "Volver a grabar frase " + (index+1);
+          }
+        };
+        activeVoiceRecorder.start(); button.textContent = "Detener grabación";
+        voiceEnrollStatus.textContent = "Grabando frase " + (index+1) + "...";
+      } catch (error) {
+        activeVoiceStream?.getTracks().forEach(track => track.stop()); activeVoiceStream = null;
+        voiceEnrollStatus.textContent = "No se pudo acceder al micrófono: " + (error.message || "permiso denegado");
+      }
+    }
+    document.querySelectorAll(".voice-record-button").forEach(button => button.addEventListener("click", async () => {
+      const index = Number(button.dataset.index);
+      if (activeVoiceRecorder?.state === "recording") {
+        if (activeVoiceIndex !== index) { voiceEnrollStatus.textContent = "Detenga primero la grabación actual."; return; }
+        activeVoiceRecorder.stop(); button.textContent = "Guardando...";
+      } else await startVoicePhrase(index,button);
+    }));
+    finishVoiceEnrollment.addEventListener("click", async () => {
+      try {
+        const profile = await readVoiceEnrollment(voiceEnrollmentUserId);
+        if (!profile || Object.values(profile.clips || {}).filter(Boolean).length !== 3) return;
+        profile.completed = true; profile.completedAt = new Date().toISOString();
+        await saveVoiceEnrollment(profile);
+        voiceEnrollmentScreen.classList.add("hidden-view");
+        await openJarvisWorkspace(currentUser);
+      } catch (error) { voiceEnrollStatus.textContent = "No se pudo guardar el perfil: " + error.message; }
+    });
+    document.getElementById("cancelVoiceEnrollment").addEventListener("click", async () => {
+      if (activeVoiceRecorder?.state === "recording") activeVoiceRecorder.stop();
+      await db.auth.signOut(); currentUser = null;
+      voiceEnrollmentScreen.classList.add("hidden-view"); authScreen.classList.remove("hidden-view");
+      authMessage.textContent = "Sesión cerrada.";
+    });
+    async function openJarvisWorkspace(user) {
       document.getElementById("accountEmail").textContent = user.email || "Sesión iniciada";
       syncStatus.textContent = "NUBE: CONECTADA";
       try {
-        await loadProjects();
-        await loadConversations();
-        await loadMemories();
-        await startNewChat();
+        await loadProjects(); await loadConversations(); await loadMemories(); await startNewChat();
       } catch (error) {
         syncStatus.textContent = "ERROR DE SINCRONIZACIÓN";
         alert("La cuenta está conectada, pero hubo un problema cargando los datos: " + error.message);
+      }
+    }
+    async function enterApp(user) {
+      if (currentUser?.id === user.id && authScreen.classList.contains("hidden-view") && voiceEnrollmentScreen.classList.contains("hidden-view")) return;
+      currentUser = user; authScreen.classList.add("hidden-view"); syncStatus.textContent = "NUBE: CONECTADA";
+      try {
+        const profile = await readVoiceEnrollment(user.id);
+        if (!profile?.completed || Object.values(profile.clips || {}).filter(Boolean).length !== 3) {
+          await beginVoiceEnrollment(user.id); return;
+        }
+        voiceEnrollmentScreen.classList.add("hidden-view");
+        await openJarvisWorkspace(user);
+      } catch (error) {
+        await beginVoiceEnrollment(user.id);
+        voiceEnrollStatus.textContent = "Hay que configurar la voz, pero el almacenamiento local no está disponible: " + error.message;
       }
     }
 
