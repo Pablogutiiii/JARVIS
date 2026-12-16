@@ -4,8 +4,13 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.ContactsContract
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -17,6 +22,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.math.sqrt
 import org.json.JSONObject
 
 class MainActivity : Activity() {
@@ -26,6 +35,12 @@ class MainActivity : Activity() {
     private var nativeSpeechActive = false
     private var pendingAssistantVoiceStart = false
     private var speechRecognizer: SpeechRecognizer? = null
+    private lateinit var speakerEngine: SpeakerVerificationEngine
+    private val speakerExecutor = Executors.newSingleThreadExecutor()
+    @Volatile private var speakerCaptureCancelled = false
+    private var pendingSpeakerEnrollment = false
+    private var activeSpeechPipeRead: ParcelFileDescriptor? = null
+    private var activeSpeechPipeWrite: ParcelFileDescriptor? = null
     private val trustedHost = "pablogutiiii.github.io"
     private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
 
@@ -37,6 +52,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        speakerEngine = SpeakerVerificationEngine(this)
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -56,6 +72,7 @@ class MainActivity : Activity() {
                     if (Uri.parse(url).host != trustedHost) {
                         view.loadUrl(webAppUrl)
                     } else {
+                        notifyWebBoolean("onJarvisSpeakerProfileState", speakerEngine.hasProfile())
                         startAssistantVoiceIfNeeded()
                     }
                 }
@@ -149,7 +166,166 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startNativeSpeechRecognition() {
+    private fun notifyWebBoolean(method: String, value: Boolean) {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            webView.evaluateJavascript("window.$method && window.$method($value);", null)
+        }
+    }
+
+    private fun isSpeakerVerificationEnabled(): Boolean =
+        getSharedPreferences("jarvis_speaker_settings", MODE_PRIVATE)
+            .getBoolean("enabled", false)
+
+    private fun setSpeakerVerificationEnabled(enabled: Boolean): Boolean {
+        if (enabled && !speakerEngine.hasProfile()) return false
+        getSharedPreferences("jarvis_speaker_settings", MODE_PRIVATE)
+            .edit().putBoolean("enabled", enabled).apply()
+        return true
+    }
+
+    private fun closeSpeechAudioPipe() {
+        try { activeSpeechPipeRead?.close() } catch (_: Exception) {}
+        try { activeSpeechPipeWrite?.close() } catch (_: Exception) {}
+        activeSpeechPipeRead = null
+        activeSpeechPipeWrite = null
+    }
+
+    private fun recordVoiceSample(minSpeechMs: Int, maxDurationMs: Int): ShortArray {
+        val sampleRate = 16000
+        val frameSamples = 320
+        val minimumBuffer = AudioRecord.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        if (minimumBuffer <= 0) throw IllegalStateException("El micrófono no está disponible.")
+        val recorder = AudioRecord.Builder()
+            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build()
+            )
+            .setBufferSizeInBytes(maxOf(minimumBuffer, frameSamples * 4))
+            .build()
+
+        val captured = ArrayList<Short>(sampleRate * (maxDurationMs / 1000))
+        val frame = ShortArray(frameSamples)
+        var speechSamples = 0
+        var silenceSamples = 0
+        var speechStarted = false
+        var totalSamples = 0
+        val minimumSpeechSamples = sampleRate * minSpeechMs / 1000
+        val maximumSamples = sampleRate * maxDurationMs / 1000
+
+        try {
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                throw IllegalStateException("Android no ha podido iniciar la grabación.")
+            }
+            recorder.startRecording()
+            while (totalSamples < maximumSamples && !speakerCaptureCancelled) {
+                val read = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
+                if (read < 0) throw IllegalStateException("Error al leer el micrófono.")
+                if (read == 0) continue
+
+                var energy = 0.0
+                for (i in 0 until read) {
+                    val value = frame[i].toDouble()
+                    energy += value * value
+                }
+                val rms = sqrt(energy / read)
+                val hasVoice = rms > 350.0
+                if (hasVoice) {
+                    speechStarted = true
+                    speechSamples += read
+                    silenceSamples = 0
+                } else if (speechStarted) {
+                    silenceSamples += read
+                }
+                for (i in 0 until read) captured.add(frame[i])
+                totalSamples += read
+
+                if (speechStarted && speechSamples >= minimumSpeechSamples &&
+                    silenceSamples >= sampleRate * 7 / 10
+                ) break
+            }
+        } finally {
+            try { recorder.stop() } catch (_: Exception) {}
+            recorder.release()
+        }
+
+        if (speakerCaptureCancelled) throw InterruptedException("Grabación cancelada.")
+        if (!speechStarted || speechSamples < minimumSpeechSamples) {
+            throw IllegalArgumentException("No he detectado suficiente voz. Inténtelo de nuevo hablando con claridad.")
+        }
+        return captured.toShortArray()
+    }
+
+    private fun beginSpeakerEnrollment() {
+        speakerCaptureCancelled = false
+        notifyWeb("onJarvisSpeakerStatus", "Preparando el reconocimiento de voz. La primera descarga ocupa unos 83 MB.")
+        speakerExecutor.execute {
+            try {
+                speakerEngine.prepareModel()
+                runOnUiThread { notifyWeb("onJarvisSpeakerStatus", "Modelo preparado. Hable durante unos segundos para registrar su voz.") }
+                val pcm = recordVoiceSample(minSpeechMs = 4000, maxDurationMs = 12000)
+                speakerEngine.enroll(pcm)
+                runOnUiThread {
+                    notifyWeb("onJarvisSpeakerStatus", "Voz registrada en este dispositivo. Ya puede activar la verificación.")
+                    notifyWebBoolean("onJarvisSpeakerProfileState", true)
+                }
+            } catch (error: Exception) {
+                val message = error.message ?: "No se ha podido registrar la voz."
+                notifyWeb("onJarvisSpeakerStatus", message)
+            }
+        }
+    }
+
+    private fun beginSpeechRecognitionWithVerification() {
+        if (!isSpeakerVerificationEnabled()) {
+            startNativeSpeechRecognition()
+            return
+        }
+        if (!speakerEngine.hasProfile()) {
+            notifyWeb("onJarvisSpeakerStatus", "Primero debe registrar su voz en Ajustes.")
+            notifyWeb("onJarvisNativeSpeechError", "speaker_not_enrolled")
+            return
+        }
+
+        speakerCaptureCancelled = false
+        notifyWeb("onJarvisSpeakerStatus", "Compruebo su voz…")
+        speakerExecutor.execute {
+            try {
+                speakerEngine.prepareModel()
+                val pcm = recordVoiceSample(minSpeechMs = 1300, maxDurationMs = 8000)
+                val (accepted, score) = speakerEngine.verify(pcm)
+                if (!accepted) {
+                    notifyWeb("onJarvisSpeakerStatus", "Voz no reconocida. No aceptaré esa orden.")
+                    notifyWeb("onJarvisNativeSpeechError", "speaker_rejected")
+                    return@execute
+                }
+                runOnUiThread {
+                    notifyWeb("onJarvisSpeakerStatus", "Voz verificada.")
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        startNativeSpeechRecognition(pcm)
+                    } else {
+                        notifyWeb("onJarvisSpeakerStatus", "Voz verificada. Repita ahora su orden.")
+                        startNativeSpeechRecognition()
+                    }
+                }
+            } catch (error: Exception) {
+                if (error !is InterruptedException) {
+                    notifyWeb("onJarvisSpeakerStatus", error.message ?: "No se ha podido verificar la voz.")
+                    notifyWeb("onJarvisNativeSpeechError", "speaker_error")
+                }
+            }
+        }
+    }
+
+    private fun startNativeSpeechRecognition(audioPcm: ShortArray? = null) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             nativeSpeechActive = false
             notifyWeb("onJarvisNativeSpeechError", "unavailable")
@@ -167,11 +343,13 @@ class MainActivity : Activity() {
 
                         override fun onError(error: Int) {
                             nativeSpeechActive = false
+                            closeSpeechAudioPipe()
                             notifyWeb("onJarvisNativeSpeechError", error.toString())
                         }
 
                         override fun onResults(results: Bundle?) {
                             nativeSpeechActive = false
+                            closeSpeechAudioPipe()
                             val text = results
                                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull()
@@ -199,7 +377,41 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
+
+            var audioPipeWrite: ParcelFileDescriptor? = null
+            if (audioPcm != null && Build.VERSION.SDK_INT >= 33) {
+                closeSpeechAudioPipe()
+                val pipe = ParcelFileDescriptor.createPipe()
+                activeSpeechPipeRead = pipe[0]
+                activeSpeechPipeWrite = pipe[1]
+                audioPipeWrite = pipe[1]
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0])
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000)
+            }
             speechRecognizer?.startListening(intent)
+            if (audioPipeWrite != null && audioPcm != null) {
+                val pcmBytes = ByteArray(audioPcm.size * 2)
+                for (i in audioPcm.indices) {
+                    val sample = audioPcm[i].toInt()
+                    pcmBytes[i * 2] = (sample and 0xff).toByte()
+                    pcmBytes[i * 2 + 1] = ((sample shr 8) and 0xff).toByte()
+                }
+                val writeEnd = audioPipeWrite
+                speakerExecutor.execute {
+                    try {
+                        ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { stream ->
+                            stream.write(pcmBytes)
+                            stream.flush()
+                        }
+                    } catch (error: Exception) {
+                        notifyWeb("onJarvisSpeakerStatus", "El reconocedor no ha podido recibir el audio verificado.")
+                    } finally {
+                        runOnUiThread { activeSpeechPipeWrite = null }
+                    }
+                }
+            }
         } catch (_: Exception) {
             nativeSpeechActive = false
             notifyWeb("onJarvisNativeSpeechError", "start_failed")
@@ -214,17 +426,41 @@ class MainActivity : Activity() {
                     pendingNativeSpeechStart = true
                     requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MICROPHONE_PERMISSION_REQUEST)
                 } else {
-                    startNativeSpeechRecognition()
+                    beginSpeechRecognitionWithVerification()
                 }
             }
         }
+
+        @JavascriptInterface
+        fun enrollSpeakerVoice() {
+            runOnUiThread {
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pendingSpeakerEnrollment = true
+                    requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MICROPHONE_PERMISSION_REQUEST)
+                } else {
+                    beginSpeakerEnrollment()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun isSpeakerEnrolled(): Boolean = speakerEngine.hasProfile()
+
+        @JavascriptInterface
+        fun isSpeakerVerificationEnabled(): Boolean = this@MainActivity.isSpeakerVerificationEnabled()
+
+        @JavascriptInterface
+        fun setSpeakerVerificationEnabled(enabled: Boolean): Boolean =
+            this@MainActivity.setSpeakerVerificationEnabled(enabled)
 
         @JavascriptInterface
         fun stopSpeechRecognition() {
             runOnUiThread {
                 pendingNativeSpeechStart = false
                 nativeSpeechActive = false
+                speakerCaptureCancelled = true
                 speechRecognizer?.cancel()
+                closeSpeechAudioPipe()
             }
         }
 
@@ -296,8 +532,13 @@ class MainActivity : Activity() {
             }
             if (pendingNativeSpeechStart) {
                 pendingNativeSpeechStart = false
-                if (granted) startNativeSpeechRecognition()
+                if (granted) beginSpeechRecognitionWithVerification()
                 else notifyWeb("onJarvisNativeSpeechError", "permission_denied")
+            }
+            if (pendingSpeakerEnrollment) {
+                pendingSpeakerEnrollment = false
+                if (granted) beginSpeakerEnrollment()
+                else notifyWeb("onJarvisSpeakerStatus", "Permiso de micrófono denegado.")
             }
             if (!granted) Toast.makeText(this, "El micrófono no está autorizado.", Toast.LENGTH_SHORT).show()
         }
@@ -338,6 +579,10 @@ class MainActivity : Activity() {
         pendingWebPermissionRequest = null
         nativeSpeechActive = false
         pendingNativeSpeechStart = false
+        speakerCaptureCancelled = true
+        closeSpeechAudioPipe()
+        speakerExecutor.shutdownNow()
+        if (::speakerEngine.isInitialized) speakerEngine.close()
         speechRecognizer?.destroy()
         speechRecognizer = null
         if (::webView.isInitialized) {
