@@ -1685,6 +1685,10 @@
         scheduleNativeRecognition(0);
       });
 
+      window.startJarvisVoiceMode = () => {
+        if (!nativeVoiceModeEnabled) micButton.click();
+      };
+
       resumeVoiceAfterReply = () => {
         if (nativeVoiceModeEnabled && !nativeVoicePending) scheduleNativeRecognition(500);
       };
