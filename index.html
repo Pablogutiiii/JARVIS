@@ -1012,7 +1012,32 @@
       let reply = "";
       let action = null;
 
-      if (/^(nuevo chat|abre un chat nuevo|inicia un chat nuevo)$/.test(normalized)) {
+      const spotifyTrackMatch = String(rawText).trim().match(/^(?:pon|reproduce|busca|ponme)\\s+(.+?)\\s+(?:en|con)\\s+spotify[.!?]*$/i);
+      const playTrackMatch = !spotifyTrackMatch && String(rawText).trim().match(/^(?:reproduce|pon|ponme)\\s+(.+)$/i);
+      const spotifyAppMatch = /^(pon musica|ponme musica|abre spotify|inicia spotify|reproduce musica)$/.test(normalized);
+      if (spotifyTrackMatch || playTrackMatch || spotifyAppMatch) {
+        const requestedTrack = spotifyTrackMatch?.[1] || playTrackMatch?.[1] || "";
+        if (window.JarvisAndroid && typeof window.JarvisAndroid.openSpotifySearch === "function") {
+          action = async () => {
+            const opened = window.JarvisAndroid.openSpotifySearch(requestedTrack || "Spotify");
+            if (!opened) throw new Error("No he podido abrir Spotify.");
+          };
+          reply = requestedTrack
+            ? "He abierto Spotify con la búsqueda de " + requestedTrack + ". Seleccione el resultado que desea escuchar."
+            : "Abriendo Spotify, señor. Puede indicarme qué canción quiere buscar.";
+        } else if (spotifyAppMatch && window.JarvisAndroid && typeof window.JarvisAndroid.getLaunchableApplications === "function") {
+          const apps = JSON.parse(window.JarvisAndroid.getLaunchableApplications() || "[]");
+          const spotify = apps.find(app => String(app.packageName).toLowerCase() === "com.spotify.music");
+          if (spotify) {
+            action = async () => {
+              if (!window.JarvisAndroid.launchApplication(spotify.packageName)) throw new Error("No he podido abrir Spotify.");
+            };
+            reply = "Abriendo Spotify, señor.";
+          }
+        }
+      }
+
+      if (!action && /^(nuevo chat|abre un chat nuevo|inicia un chat nuevo)$/.test(normalized)) {
         action = async () => { await startNewChat(); };
         reply = "He preparado un chat nuevo, señor.";
       } else if (/^(abre ajustes|abre la configuracion|abre configuracion|abre los ajustes)$/.test(normalized)) {
