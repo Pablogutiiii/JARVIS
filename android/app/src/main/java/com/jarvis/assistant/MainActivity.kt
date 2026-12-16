@@ -2,11 +2,13 @@ package com.jarvis.assistant
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -16,10 +18,14 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private var pendingWebPermissionRequest: PermissionRequest? = null
     private val trustedHost = "pablogutiiii.github.io"
     private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
 
-    companion object { private const val CONTACT_PICK_REQUEST = 4102 }
+    companion object {
+        private const val CONTACT_PICK_REQUEST = 4102
+        private const val MICROPHONE_PERMISSION_REQUEST = 4103
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +50,29 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    runOnUiThread {
+                        val trustedOrigin = request.origin.scheme == "https" && request.origin.host == trustedHost
+                        val asksForMicrophone = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                        if (!trustedOrigin || !asksForMicrophone) {
+                            request.deny()
+                            return@runOnUiThread
+                        }
+                        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        } else {
+                            pendingWebPermissionRequest?.deny()
+                            pendingWebPermissionRequest = request
+                            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MICROPHONE_PERMISSION_REQUEST)
+                        }
+                    }
+                }
+
+                override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                    if (pendingWebPermissionRequest == request) pendingWebPermissionRequest = null
+                }
+            }
             addJavascriptInterface(JarvisAndroidBridge(), "JarvisAndroid")
         }
 
@@ -128,6 +156,22 @@ class MainActivity : Activity() {
                 true
             } catch (_: Exception) {
                 false
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == MICROPHONE_PERMISSION_REQUEST) {
+            val request = pendingWebPermissionRequest
+            pendingWebPermissionRequest = null
+            if (request != null) {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    request.deny()
+                    Toast.makeText(this, "El micrófono no está autorizado.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
