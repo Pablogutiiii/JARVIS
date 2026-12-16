@@ -993,9 +993,99 @@
       return "Buenas noches, señor. ¿En qué puedo ayudarle?";
     }
 
+    async function runLocalCommand(rawText) {
+      const normalized = String(rawText || "")
+        .toLocaleLowerCase("es-ES")
+        .normalize("NFD")
+        .replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[¿?¡!.,;:]/g, "")
+        .trim()
+        .replace(/\\s+/g, " ");
+
+      let reply = "";
+      let action = null;
+
+      if (/^(nuevo chat|abre un chat nuevo|inicia un chat nuevo)$/.test(normalized)) {
+        action = async () => { await startNewChat(); };
+        reply = "He preparado un chat nuevo, señor.";
+      } else if (/^(abre ajustes|abre la configuracion|abre configuracion|abre los ajustes)$/.test(normalized)) {
+        action = async () => openSettings();
+        reply = "Abro los ajustes, señor.";
+      } else if (/^(abre recuerdos|abre memoria|abre mis recuerdos|muestra mis recuerdos)$/.test(normalized)) {
+        action = async () => openMemories();
+        reply = "Abro sus recuerdos, señor.";
+      } else if (/^(cierra ajustes|cierra la configuracion|cierra configuracion)$/.test(normalized)) {
+        action = async () => document.getElementById("settingsModal")?.classList.add("hidden-view");
+        reply = "He cerrado los ajustes.";
+      } else {
+        const projectMatch = normalized.match(/^(?:crea|crear|creame|crea un|crear un) proyecto(?: llamado)? (.+)$/);
+        if (projectMatch && projectMatch[1]) {
+          const projectName = String(rawText).replace(/^.*?proyecto(?:\\s+llamado)?\\s+/i, "").trim().slice(0, 80);
+          if (projectName) {
+            action = async () => {
+              const { data, error } = await db.from("projects")
+                .insert({ user_id: currentUser.id, name: projectName })
+                .select("id,name")
+                .single();
+              if (error) throw error;
+              await loadProjects();
+              projectFilter.value = data.id;
+              expandedProjectIds.add(data.id);
+              projectsSectionExpanded = true;
+              await startNewChat();
+              renderHistory();
+            };
+            reply = "He creado el proyecto " + projectName + " y he abierto un chat nuevo dentro de él.";
+          }
+        }
+      }
+
+      if (!action && window.JarvisAndroid && typeof window.JarvisAndroid.getLaunchableApplications === "function") {
+        const appMatch = normalized.match(/^(?:abre|inicia|ejecuta) (?:la aplicacion )?(.+)$/);
+        if (appMatch && appMatch[1] && !/^(ajustes|configuracion|recuerdos|memoria|un chat nuevo)$/.test(appMatch[1])) {
+          try {
+            const apps = JSON.parse(window.JarvisAndroid.getLaunchableApplications() || "[]");
+            const query = appMatch[1];
+            const matches = apps.filter(app => {
+              const label = String(app.label || "").toLocaleLowerCase("es-ES")
+                .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+              return label === query || label.startsWith(query) || query.startsWith(label);
+            });
+            if (matches.length === 1) {
+              action = async () => {
+                const launched = window.JarvisAndroid.launchApplication(matches[0].packageName);
+                if (!launched) throw new Error("Android no ha podido abrir " + matches[0].label + ".");
+              };
+              reply = "Abriendo " + matches[0].label + ", señor.";
+            }
+          } catch (error) {
+            console.warn("No se pudo ejecutar el comando local:", error);
+          }
+        }
+      }
+
+      if (!action) return false;
+      addBubble("user", String(rawText).trim());
+      setStatus("EJECUTANDO ORDEN...");
+      try {
+        await action();
+        addBubble("assistant", reply);
+        setStatus("ORDEN COMPLETADA");
+        speak(reply);
+      } catch (error) {
+        const message = error?.message || "No he podido completar esa orden.";
+        addBubble("assistant", message);
+        setStatus("NO SE PUDO COMPLETAR");
+        speak(message);
+      }
+      return true;
+    }
+
     let messageSending = false;
 
     async function sendMessage(text) {
+      if (!text.trim() || !currentUser || messageSending) return;
+      if (await runLocalCommand(text)) return;
       if (!text.trim() || !currentUser || messageSending) return;
       messageSending = true;
       const isNewConversation = !currentConversationId;
