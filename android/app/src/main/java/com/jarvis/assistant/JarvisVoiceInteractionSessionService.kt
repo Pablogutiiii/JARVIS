@@ -21,6 +21,7 @@ private class JarvisVoiceInteractionSession(context: Context) : VoiceInteraction
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_START_ASSISTANT_VOICE, true)
         }
 
         try {
