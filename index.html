@@ -1175,8 +1175,11 @@
 
     window.onJarvisSpeakerStatus = message => {
       const status = document.getElementById("speakerVerificationStatus");
+      const toggle = document.getElementById("speakerVerificationEnabled");
       if (status) status.textContent = String(message || "");
-      refreshSpeakerSettings();
+      if (toggle && window.JarvisAndroid?.isSpeakerEnrolled) {
+        toggle.disabled = !window.JarvisAndroid.isSpeakerEnrolled();
+      }
     };
 
     window.onJarvisSpeakerProfileState = enrolled => {
