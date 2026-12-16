@@ -1513,6 +1513,71 @@
       setStatus("RECONOCIMIENTO DE VOZ NO COMPATIBLE");
     }
 
+
+    // Controles exclusivos de la aplicación Android. En la web normal no aparecen.
+    if (window.JarvisAndroid && typeof window.JarvisAndroid.getLaunchableApplications === "function") {
+      const nativeTools = document.createElement("div");
+      nativeTools.id = "androidNativeTools";
+      nativeTools.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:760px;margin:8px auto;padding:10px;border:1px solid #087caa;border-radius:12px;background:rgba(0,15,30,.72)";
+      const title = document.createElement("span");
+      title.textContent = "DISPOSITIVO";
+      title.style.cssText = "font-size:11px;letter-spacing:1px;color:#8fb9c9";
+      const appSelect = document.createElement("select");
+      appSelect.id = "jarvisInstalledApps";
+      appSelect.setAttribute("aria-label", "Aplicaciones instaladas");
+      appSelect.style.cssText = "min-width:160px;max-width:55%;padding:9px;border:1px solid #087caa;border-radius:8px;background:#061827;color:#d9f8ff";
+      const refreshApps = document.createElement("button");
+      refreshApps.type = "button";
+      refreshApps.textContent = "Actualizar";
+      const openApp = document.createElement("button");
+      openApp.type = "button";
+      openApp.textContent = "Abrir aplicación";
+      const appStatus = document.createElement("span");
+      appStatus.setAttribute("aria-live", "polite");
+      appStatus.style.cssText = "width:100%;font-size:11px;color:#9fc2d1;text-align:center";
+      nativeTools.append(title, appSelect, refreshApps, openApp, appStatus);
+      document.querySelector(".composer")?.insertAdjacentElement("afterend", nativeTools);
+
+      function loadInstalledApps() {
+        appStatus.textContent = "Consultando aplicaciones del dispositivo...";
+        try {
+          const apps = JSON.parse(window.JarvisAndroid.getLaunchableApplications() || "[]");
+          appSelect.replaceChildren();
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = "Seleccione una aplicación";
+          appSelect.append(placeholder);
+          apps.forEach(app => {
+            if (!app || !app.packageName || !app.label) return;
+            const option = document.createElement("option");
+            option.value = app.packageName;
+            option.textContent = app.label;
+            appSelect.append(option);
+          });
+          appStatus.textContent = apps.length ? apps.length + " aplicaciones disponibles" : "No se han encontrado aplicaciones.";
+        } catch (error) {
+          appStatus.textContent = "No se pudo consultar la lista de aplicaciones.";
+          console.error("Error al consultar aplicaciones Android:", error);
+        }
+      }
+
+      refreshApps.addEventListener("click", loadInstalledApps);
+      openApp.addEventListener("click", () => {
+        const packageName = appSelect.value;
+        if (!packageName) {
+          appStatus.textContent = "Seleccione primero una aplicación.";
+          return;
+        }
+        try {
+          const launched = window.JarvisAndroid.launchApplication(packageName);
+          appStatus.textContent = launched ? "Solicitud enviada al dispositivo." : "No se pudo abrir esa aplicación.";
+        } catch (error) {
+          appStatus.textContent = "Android no ha podido abrir la aplicación.";
+        }
+      });
+      loadInstalledApps();
+    }
+
     db.auth.onAuthStateChange((_event, session) => {
       if (session?.user && !currentUser) enterApp(session.user);
     });
