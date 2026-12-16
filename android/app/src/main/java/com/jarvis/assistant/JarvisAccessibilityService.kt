@@ -19,6 +19,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         @Volatile private var instance: JarvisAccessibilityService? = null
         fun isRunning(): Boolean = instance != null
         fun clickVisibleText(label: String): Boolean = instance?.onMain { it.clickText(label) } ?: false
+        fun selectBluetoothDevice(label: String): Int = instance?.onMain { it.selectBluetoothDeviceByName(label) } ?: 0
         fun setFocusedField(text: String): Boolean = instance?.onMain { it.setText(text) } ?: false
         fun scroll(forward: Boolean): Boolean = instance?.onMain { it.scrollScreen(forward) } ?: false
         fun goBack(): Boolean = instance?.onMain { it.performGlobalAction(GLOBAL_ACTION_BACK) } ?: false
@@ -86,6 +87,50 @@ class JarvisAccessibilityService : AccessibilityService() {
         val result = clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         nodes.forEach { it.recycle() }
         return result
+    }
+
+    /**
+     * Selecciona solo la fila del dispositivo cuyo nombre coincide con el solicitado.
+     * Devuelve 2 si ya aparece conectado, 1 si se ha pulsado y 0 si no se encuentra.
+     */
+    private fun selectBluetoothDeviceByName(label: String): Int {
+        val wanted = normalize(label).take(80)
+        if (wanted.isBlank()) return 0
+        val root = rootInActiveWindow ?: return 0
+        val nodes = root.findAccessibilityNodeInfosByText(label)
+        val target = nodes.firstOrNull { node ->
+            val text = normalize(node.text)
+            val description = normalize(node.contentDescription)
+            (text == wanted || description == wanted ||
+                text.startsWith("$wanted ") || description.startsWith("$wanted ")) &&
+                node.isVisibleToUser && node.isEnabled
+        }
+        if (target == null) {
+            nodes.forEach { it.recycle() }
+            return 0
+        }
+
+        var ancestor: AccessibilityNodeInfo? = target
+        var context = ""
+        repeat(3) {
+            if (ancestor != null) {
+                context += " " + normalize(ancestor?.text) + " " + normalize(ancestor?.contentDescription)
+                val parent = ancestor?.parent
+                if (ancestor !== target) ancestor?.recycle()
+                ancestor = parent
+            }
+        }
+        val alreadyConnected = context.contains("conectado") || context.contains("connected")
+        if (alreadyConnected) {
+            nodes.forEach { it.recycle() }
+            return 2
+        }
+
+        var clickable: AccessibilityNodeInfo? = target
+        while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+        val clicked = clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        nodes.forEach { it.recycle() }
+        return if (clicked) 1 else 0
     }
 
     private fun setText(text: String): Boolean {
