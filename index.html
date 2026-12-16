@@ -1078,7 +1078,7 @@
             throw new Error("No he podido iniciar la selección Wi-Fi. Compruebe que el servicio de accesibilidad está activo.");
           }
         };
-        reply = "Buscando la red Wi-Fi «" + requestedNetwork + »» e intentando seleccionarla, señor.";
+        reply = "Buscando la red Wi-Fi «" + requestedNetwork + "» e intentando seleccionarla, señor.";
       } else if (/^(?:jarvis )?(?:conectate|conecta) (?:al )?(?:wifi|wi fi) (.+)$/.test(normalized) && androidNative?.connectWifiNetwork) {
         const requestedNetwork = normalized.match(/^(?:jarvis )?(?:conectate|conecta) (?:al )?(?:wifi|wi fi) (.+)$/)[1].trim();
         action = async () => {
