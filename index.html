@@ -1018,7 +1018,37 @@
         action = async () => document.getElementById("settingsModal")?.classList.add("hidden-view");
         reply = "He cerrado los ajustes.";
       } else {
-        const projectMatch = normalized.match(/^(?:crea|crear|creame|crea un|crear un) proyecto(?: llamado)? (.+)$/);
+        const chatMatch = normalized.match(/^abre chat (.+)$/);
+        if (chatMatch && chatMatch[1]) {
+          const matches = conversations.filter(item => {
+            const title = String(item.title || "").toLocaleLowerCase("es-ES")
+              .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            return title === chatMatch[1] || title.includes(chatMatch[1]) || chatMatch[1].includes(title);
+          });
+          if (matches.length === 1) {
+            action = async () => await openConversation(matches[0].id);
+            reply = "He abierto la conversación " + (matches[0].title || "seleccionada") + ".";
+          }
+        }
+        const projectOpenMatch = !action && normalized.match(/^abre proyecto (.+)$/);
+        if (projectOpenMatch && projectOpenMatch[1]) {
+          const matches = projects.filter(item => {
+            const name = String(item.name || "").toLocaleLowerCase("es-ES")
+              .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            return name === projectOpenMatch[1] || name.includes(projectOpenMatch[1]) || projectOpenMatch[1].includes(name);
+          });
+          if (matches.length === 1) {
+            action = async () => {
+              projectFilter.value = matches[0].id;
+              expandedProjectIds.add(matches[0].id);
+              projectsSectionExpanded = true;
+              renderHistory();
+              await startNewChat();
+            };
+            reply = "He abierto el proyecto " + matches[0].name + " y preparado un chat nuevo.";
+          }
+        }
+        const projectMatch = !action && normalized.match(/^(?:crea|crear|creame|crea un|crear un) proyecto(?: llamado)? (.+)$/);
         if (projectMatch && projectMatch[1]) {
           const projectName = String(rawText).replace(/^.*?proyecto(?:\s+llamado)?\s+/i, "").trim().slice(0, 80);
           if (projectName) {
@@ -1065,6 +1095,7 @@
       }
 
       if (!action) return false;
+      messageInput.value = "";
       addBubble("user", String(rawText).trim());
       setStatus("EJECUTANDO ORDEN...");
       try {
