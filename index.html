@@ -409,6 +409,13 @@
       </label>
       <p id="speakerVerificationStatus" class="small" aria-live="polite"></p>
 
+      <div class="settings-section-title">CONTROL DE APLICACIONES ANDROID</div>
+      <p class="small" style="text-align:left">Permite a JARVIS interactuar con elementos visibles de otras aplicaciones cuando usted se lo ordene. El servicio no guarda ni envía el contenido de otras aplicaciones. No ejecuta acciones de alto impacto como enviar, pagar, borrar o llamar; esas acciones quedan bajo su control.</p>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button id="openAccessibilitySettings" type="button">Configurar permiso de accesibilidad</button>
+      </div>
+      <p id="accessibilityStatus" class="small" aria-live="polite"></p>
+
       <div class="settings-section-title">GUÍA DE USO</div>
       <div class="guide-content">
         <section class="guide-item">
@@ -472,7 +479,7 @@
           <div class="guide-panel" aria-hidden="true">
             <p>También puedes dar algunas órdenes directamente, sin esperar una respuesta del modelo. Por ejemplo: «Nuevo chat», «Abre ajustes», «Abre recuerdos», «Crea proyecto Física», «Abre proyecto Física» o «Abre chat Matemáticas».</p>
             <p>En la aplicación Android también puedes decir «Abre YouTube» o el nombre de otra aplicación instalada. Para evitar abrir algo equivocado, JARVIS solo ejecuta la orden cuando encuentra una coincidencia clara. Estas órdenes se procesan en el dispositivo o en la interfaz.</p>
-            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>Estas son las primeras integraciones. Controlar cualquier botón o pantalla de cualquier aplicación requiere un servicio de accesibilidad opcional, que debe activarse expresamente en Android. No todas las aplicaciones permiten automatizar todas sus funciones.</p>
+            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
           </div>
         </section>
       </div>
@@ -1012,6 +1019,43 @@
 
       let reply = "";
       let action = null;
+
+      const accessibilityNative = window.JarvisAndroid;
+      const clickCommand = normalized.match(/^(?:pulsa|toca|haz clic en) (.+)$/);
+      const typeCommand = String(rawText).trim().match(/^(?:escribe|introduce|rellena) (.+)$/i);
+      if (clickCommand && accessibilityNative?.isAccessibilityServiceEnabled?.()) {
+        action = async () => {
+          if (!accessibilityNative.accessibilityClickText(clickCommand[1])) {
+            throw new Error("No he encontrado un elemento compatible con ese texto, o la acción requiere intervención manual.");
+          }
+        };
+        reply = "He intentado pulsar «" + clickCommand[1] + "», señor.";
+      } else if (typeCommand && accessibilityNative?.isAccessibilityServiceEnabled?.()) {
+        action = async () => {
+          if (!accessibilityNative.accessibilitySetFocusedText(typeCommand[1])) {
+            throw new Error("No hay un campo de texto seleccionado o la aplicación no permite modificarlo.");
+          }
+        };
+        reply = "He escrito el texto en el campo seleccionado. Revíselo antes de continuar, señor.";
+      } else if (/^(?:desplazate|desliza|baja|desplazate hacia abajo|baja la pantalla)$/.test(normalized)
+          && accessibilityNative?.isAccessibilityServiceEnabled?.()) {
+        action = async () => {
+          if (!accessibilityNative.accessibilityScroll(true)) throw new Error("No he encontrado una zona desplazable.");
+        };
+        reply = "Desplazando la pantalla hacia abajo, señor.";
+      } else if (/^(?:sube|desplazate hacia arriba)$/.test(normalized)
+          && accessibilityNative?.isAccessibilityServiceEnabled?.()) {
+        action = async () => {
+          if (!accessibilityNative.accessibilityScroll(false)) throw new Error("No he encontrado una zona desplazable.");
+        };
+        reply = "Desplazando la pantalla hacia arriba, señor.";
+      } else if (/^(?:vuelve atras|retrocede|pulsa atras)$/.test(normalized)
+          && accessibilityNative?.isAccessibilityServiceEnabled?.()) {
+        action = async () => {
+          if (!accessibilityNative.accessibilityGoBack()) throw new Error("Android no ha podido volver atrás.");
+        };
+        reply = "Volviendo a la pantalla anterior, señor.";
+      }
 
       const youtubeSearchMatch = normalized.match(/^(?:busca|buscar|encuentra|pon|reproduce) (.+) en youtube$/);
       const mapsSearchMatch = normalized.match(/^(?:busca|buscar|encuentra|muestrame|abre) (.+) en (?:google maps|maps)$/)
@@ -1558,6 +1602,20 @@
       applyVoiceSettingsToControls();
       loadJarvisVoices();
       refreshSpeakerSettings();
+      refreshAccessibilitySettings();
+    }
+
+    function refreshAccessibilitySettings() {
+      const status = document.getElementById("accessibilityStatus");
+      const native = window.JarvisAndroid;
+      if (!status) return;
+      if (!native || typeof native.isAccessibilityServiceEnabled !== "function") {
+        status.textContent = "Disponible únicamente en la aplicación Android.";
+        return;
+      }
+      status.textContent = native.isAccessibilityServiceEnabled()
+        ? "Servicio activo. JARVIS puede ejecutar las órdenes compatibles que usted indique."
+        : "Servicio desactivado. Active el permiso desde el botón anterior; podrá retirarlo cuando quiera.";
     }
 
     let jarvisSpeechMuted = false;
@@ -1751,6 +1809,18 @@
       document.getElementById(id).addEventListener("input", updateVoiceSettingLabels);
     });
     document.getElementById("saveVoiceSettings").addEventListener("click", saveVoiceSettings);
+    document.getElementById("openAccessibilitySettings").addEventListener("click", () => {
+      if (!window.JarvisAndroid?.openAccessibilitySettings) {
+        document.getElementById("accessibilityStatus").textContent = "Abra JARVIS desde la aplicación Android.";
+        return;
+      }
+      window.JarvisAndroid.openAccessibilitySettings();
+      document.getElementById("accessibilityStatus").textContent = "Busque J.A.R.V.I.S. – Control de aplicaciones y active el permiso. Android mostrará una advertencia del sistema.";
+      setTimeout(refreshAccessibilitySettings, 1200);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshAccessibilitySettings();
+    });
     document.getElementById("enrollSpeakerVoice").addEventListener("click", () => {
       if (!window.JarvisAndroid || typeof window.JarvisAndroid.enrollSpeakerVoice !== "function") {
         document.getElementById("speakerVerificationStatus").textContent = "Abra JARVIS desde la aplicación Android para registrar su voz.";
