@@ -22,6 +22,9 @@ class JarvisAccessibilityService : AccessibilityService() {
         fun setFocusedField(text: String): Boolean = instance?.onMain { it.setText(text) } ?: false
         fun scroll(forward: Boolean): Boolean = instance?.onMain { it.scrollScreen(forward) } ?: false
         fun goBack(): Boolean = instance?.onMain { it.performGlobalAction(GLOBAL_ACTION_BACK) } ?: false
+        fun openQuickSettings(): Boolean = instance?.onMain {
+            if (android.os.Build.VERSION.SDK_INT >= 31) it.performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) else false
+        } ?: false
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
