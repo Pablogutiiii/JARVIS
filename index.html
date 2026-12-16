@@ -1584,6 +1584,95 @@
         if (voiceModeEnabled && !voiceTurnPending) scheduleRecognitionRestart(500);
       };
       updateMicButton();
+    } else if (window.JarvisAndroid && typeof window.JarvisAndroid.startSpeechRecognition === "function") {
+      // WebView puede no incluir Web Speech API; en Android se utiliza el reconocedor nativo.
+      let nativeVoiceModeEnabled = false;
+      let nativeVoicePending = false;
+      let nativeRestartTimer = null;
+
+      function updateNativeMicButton() {
+        micButton.classList.toggle("listening", nativeVoiceModeEnabled);
+        micButton.textContent = nativeVoiceModeEnabled ? "■" : "🎙️";
+        micButton.title = nativeVoiceModeEnabled ? "Desactivar modo voz" : "Activar modo voz";
+        micButton.setAttribute("aria-label", micButton.title);
+      }
+
+      function scheduleNativeRecognition(delay = 500) {
+        clearTimeout(nativeRestartTimer);
+        if (!nativeVoiceModeEnabled || nativeVoicePending) return;
+        nativeRestartTimer = setTimeout(() => {
+          if (!nativeVoiceModeEnabled || nativeVoicePending) return;
+          nativeVoicePending = true;
+          try {
+            window.JarvisAndroid.startSpeechRecognition();
+            setStatus("ESCUCHANDO...");
+          } catch (error) {
+            nativeVoicePending = false;
+            setStatus("NO SE PUDO INICIAR EL MICRÓFONO");
+          }
+        }, delay);
+      }
+
+      window.onJarvisNativeSpeechPartial = text => {
+        if (nativeVoiceModeEnabled) messageInput.value = String(text || "");
+      };
+
+      window.onJarvisNativeSpeechResult = text => {
+        nativeVoicePending = false;
+        if (!nativeVoiceModeEnabled) return;
+        const spoken = String(text || "").trim();
+        if (!spoken) {
+          scheduleNativeRecognition(400);
+          return;
+        }
+        const finishedText = /[.!?…]$/.test(spoken) ? spoken : spoken + ".";
+        messageInput.value = finishedText;
+        nativeVoicePending = true;
+        Promise.resolve(sendMessage(finishedText)).finally(() => {
+          nativeVoicePending = false;
+          if (nativeVoiceModeEnabled && !window.speechSynthesis?.speaking) scheduleNativeRecognition(500);
+        });
+      };
+
+      window.onJarvisNativeSpeechError = error => {
+        nativeVoicePending = false;
+        const code = String(error || "");
+        if (code === "permission_denied" || code === "unavailable") {
+          nativeVoiceModeEnabled = false;
+          updateNativeMicButton();
+          setStatus(code === "permission_denied" ? "PERMISO DE MICRÓFONO DENEGADO" : "RECONOCIMIENTO DE VOZ NO DISPONIBLE");
+          return;
+        }
+        if (nativeVoiceModeEnabled) {
+          setStatus("REINTENTANDO RECONOCIMIENTO...");
+          scheduleNativeRecognition(1000);
+        }
+      };
+
+      micButton.addEventListener("click", () => {
+        if (nativeVoiceModeEnabled) {
+          nativeVoiceModeEnabled = false;
+          nativeVoicePending = false;
+          clearTimeout(nativeRestartTimer);
+          try { window.JarvisAndroid.stopSpeechRecognition(); } catch (_) {}
+          updateNativeMicButton();
+          setStatus("MODO VOZ DESACTIVADO");
+          return;
+        }
+        if (!currentUser) {
+          setStatus("INICIE SESIÓN PARA HABLAR");
+          return;
+        }
+        window.speechSynthesis?.cancel();
+        nativeVoiceModeEnabled = true;
+        updateNativeMicButton();
+        scheduleNativeRecognition(0);
+      });
+
+      resumeVoiceAfterReply = () => {
+        if (nativeVoiceModeEnabled && !nativeVoicePending) scheduleNativeRecognition(500);
+      };
+      updateNativeMicButton();
     } else {
       micButton.disabled = true;
       micButton.title = "El reconocimiento de voz no es compatible con este navegador";
