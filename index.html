@@ -545,7 +545,7 @@
     const API_URL = "https://jarvis-ai.gutierrezgomezpablo22.workers.dev/";
     const SUPABASE_URL = "https://qjuuxljjdcaiiqngytfx.supabase.co";
     const SUPABASE_KEY = "sb_publishable_m_Pq6gU5KRaPmxhv2oQtYA_Ku8o5qoT";
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: window.localStorage } });
 
     const messageInput = document.getElementById("message");
     messageInput.value = "";
@@ -1846,10 +1846,10 @@
       syncStatus.textContent = "NUBE: CONECTADA";
       try {
         await loadProjects(); await loadConversations(); await loadMemories(); await startNewChat();
-        if (window.JarvisAndroid && typeof window.JarvisAndroid.getDiagnostics === "function") await runJarvisDiagnostics(true, true);
+        if (window.JarvisAndroid && typeof window.JarvisAndroid.getDiagnostics === "function") await runJarvisDiagnostics(false, true);
       } catch (error) {
         syncStatus.textContent = "ERROR DE SINCRONIZACIÓN";
-        if (window.JarvisAndroid && typeof window.JarvisAndroid.getDiagnostics === "function") await runJarvisDiagnostics(true, false);
+        if (window.JarvisAndroid && typeof window.JarvisAndroid.getDiagnostics === "function") await runJarvisDiagnostics(false, false);
         alert("La cuenta está conectada, pero hubo un problema cargando los datos: " + error.message);
       }
     }
@@ -2397,94 +2397,26 @@
       setStatus("RECONOCIMIENTO DE VOZ NO COMPATIBLE");
     }
 
-    // Controles exclusivos de la aplicación Android. En la web normal no aparecen.
-    if (window.JarvisAndroid && typeof window.JarvisAndroid.getLaunchableApplications === "function") {
-      const nativeTools = document.createElement("div");
-      nativeTools.id = "androidNativeTools";
-      nativeTools.style.cssText = "display:none!important";
-      const title = document.createElement("span");
-      title.textContent = "DISPOSITIVO";
-      title.style.cssText = "font-size:11px;letter-spacing:1px;color:#8fb9c9";
-      const appSelect = document.createElement("select");
-      appSelect.id = "jarvisInstalledApps";
-      appSelect.setAttribute("aria-label", "Aplicaciones instaladas");
-      appSelect.style.cssText = "min-width:160px;max-width:55%;padding:9px;border:1px solid #087caa;border-radius:8px;background:#061827;color:#d9f8ff";
-      const refreshApps = document.createElement("button");
-      refreshApps.type = "button";
-      refreshApps.textContent = "Actualizar";
-      const openApp = document.createElement("button");
-      openApp.type = "button";
-      openApp.textContent = "Abrir aplicación";
-      const pickContact = document.createElement("button");
-      pickContact.type = "button";
-      pickContact.textContent = "Seleccionar contacto";
-      const appStatus = document.createElement("span");
-      appStatus.setAttribute("aria-live", "polite");
-      appStatus.style.cssText = "width:100%;font-size:11px;color:#9fc2d1;text-align:center";
-      nativeTools.append(title, appSelect, refreshApps, openApp, pickContact, appStatus);
-      document.querySelector(".composer")?.insertAdjacentElement("afterend", nativeTools);
+    // Las acciones Android se conservan mediante órdenes de voz y no añaden controles visibles a la pantalla.
 
-      window.onJarvisContactPicked = contact => {
-        const name = String(contact?.name || "").trim();
-        const phone = String(contact?.phone || "").trim();
-        if (!name && !phone) {
-          appStatus.textContent = "No se ha podido leer el contacto seleccionado.";
-          return;
+    // Recuperar la sesión persistente al abrir la aplicación Android o la web.
+    // El diagnóstico se ejecuta en segundo plano; el informe solo se muestra si el usuario lo solicita desde Ajustes.
+    (async function restoreSavedSession() {
+      try {
+        const { data, error } = await db.auth.getSession();
+        if (error) throw error;
+        if (data?.session?.user) {
+          await enterApp(data.session.user);
+        } else {
+          authScreen.classList.remove("hidden-view");
+          syncStatus.textContent = "NUBE: DESCONECTADA";
         }
-        messageInput.value = "Contacto seleccionado: " + [name, phone].filter(Boolean).join(" · ");
-        messageInput.focus();
-        appStatus.textContent = "Contacto preparado. Revise el mensaje antes de enviarlo.";
-      };
-
-      pickContact.addEventListener("click", () => {
-        try {
-          window.JarvisAndroid.pickContact();
-          appStatus.textContent = "Seleccione un contacto en el teléfono.";
-        } catch (error) {
-          appStatus.textContent = "No se pudo abrir la agenda del dispositivo.";
-        }
-      });
-
-      function loadInstalledApps() {
-        appStatus.textContent = "Consultando aplicaciones del dispositivo...";
-        try {
-          const apps = JSON.parse(window.JarvisAndroid.getLaunchableApplications() || "[]");
-          appSelect.replaceChildren();
-          const placeholder = document.createElement("option");
-          placeholder.value = "";
-          placeholder.textContent = "Seleccione una aplicación";
-          appSelect.append(placeholder);
-          apps.forEach(app => {
-            if (!app || !app.packageName || !app.label) return;
-            const option = document.createElement("option");
-            option.value = app.packageName;
-            option.textContent = app.label;
-            appSelect.append(option);
-          });
-          appStatus.textContent = apps.length ? apps.length + " aplicaciones disponibles" : "No se han encontrado aplicaciones.";
-        } catch (error) {
-          appStatus.textContent = "No se pudo consultar la lista de aplicaciones.";
-          console.error("Error al consultar aplicaciones Android:", error);
-        }
+      } catch (error) {
+        console.warn("No se pudo recuperar la sesión guardada:", error);
+        authScreen.classList.remove("hidden-view");
+        authMessage.textContent = "No se pudo recuperar la sesión. Compruebe la conexión e inicie sesión.";
       }
-
-      refreshApps.addEventListener("click", loadInstalledApps);
-      openApp.addEventListener("click", () => {
-        const packageName = appSelect.value;
-        if (!packageName) {
-          appStatus.textContent = "Seleccione primero una aplicación.";
-          return;
-        }
-        try {
-          const launched = window.JarvisAndroid.launchApplication(packageName);
-          appStatus.textContent = launched ? "Abriendo aplicación..." : "No se pudo abrir esa aplicación.";
-        } catch (error) {
-          appStatus.textContent = "Android no ha podido abrir la aplicación.";
-        }
-      });
-      loadInstalledApps();
-    }
-
+    })();
 
   </script>
 </body>
