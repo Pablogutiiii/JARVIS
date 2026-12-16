@@ -1,3 +1,4 @@
+# LEGACY: plantilla antigua. No despliegues este Worker como backend de producción.
 name = "jarvis-asistente-api"
 main = "index.js"
 compatibility_date = "2026-12-13"
