@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -519,6 +520,37 @@ class MainActivity : Activity() {
             }
             return true
         }
+
+        @JavascriptInterface
+        fun isAccessibilityServiceEnabled(): Boolean =
+            JarvisAccessibilityService.isRunning()
+
+        @JavascriptInterface
+        fun openAccessibilitySettings() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "No se han podido abrir los ajustes de accesibilidad.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun accessibilityClickText(label: String): Boolean =
+            JarvisAccessibilityService.clickVisibleText(label.trim().take(100))
+
+        @JavascriptInterface
+        fun accessibilitySetFocusedText(value: String): Boolean =
+            JarvisAccessibilityService.setFocusedField(value.take(2000))
+
+        @JavascriptInterface
+        fun accessibilityScroll(forward: Boolean): Boolean =
+            JarvisAccessibilityService.scroll(forward)
+
+        @JavascriptInterface
+        fun accessibilityGoBack(): Boolean =
+            JarvisAccessibilityService.goBack()
 
         @JavascriptInterface
         fun getLaunchableApplications(): String {
