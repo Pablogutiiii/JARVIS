@@ -375,6 +375,17 @@
       </div>
       <p id="voiceStatus" class="small" aria-live="polite"></p>
 
+      <div class="settings-section-title">IDENTIFICACIÓN DE VOZ</div>
+      <p class="small" style="text-align:left">JARVIS puede comprobar si quien habla es usted. El modelo se descarga una vez (aprox. 83 MB) y la comprobación se realiza en el móvil. La huella se guarda cifrada y no se envía al servidor.</p>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button id="enrollSpeakerVoice" type="button">Registrar mi voz</button>
+      </div>
+      <label class="setting-row" style="margin-top:12px">
+        <span class="setting-copy"><strong>Responder solo a mi voz</strong><small>Rechazar órdenes si la voz no coincide con el perfil registrado.</small></span>
+        <input id="speakerVerificationEnabled" type="checkbox" disabled>
+      </label>
+      <p id="speakerVerificationStatus" class="small" aria-live="polite"></p>
+
       <div class="settings-section-title">GUÍA DE USO</div>
       <div class="guide-content">
         <section class="guide-item">
@@ -1141,6 +1152,39 @@
       });
     });
 
+    function refreshSpeakerSettings() {
+      const toggle = document.getElementById("speakerVerificationEnabled");
+      const status = document.getElementById("speakerVerificationStatus");
+      const native = window.JarvisAndroid;
+      if (!toggle || !status) return;
+      if (!native || typeof native.isSpeakerEnrolled !== "function") {
+        toggle.checked = false;
+        toggle.disabled = true;
+        status.textContent = "La identificación de voz solo está disponible en la aplicación Android.";
+        return;
+      }
+      const enrolled = native.isSpeakerEnrolled();
+      const enabled = native.isSpeakerVerificationEnabled();
+      toggle.checked = enabled;
+      toggle.disabled = !enrolled;
+      if (!enrolled) status.textContent = "Todavía no hay una voz registrada. Pulse «Registrar mi voz» para empezar.";
+      else status.textContent = enabled
+        ? "Protección activada. JARVIS comprobará cada intervención antes de transcribirla."
+        : "Voz registrada. Active la opción cuando quiera utilizar la verificación.";
+    }
+
+    window.onJarvisSpeakerStatus = message => {
+      const status = document.getElementById("speakerVerificationStatus");
+      if (status) status.textContent = String(message || "");
+      refreshSpeakerSettings();
+    };
+
+    window.onJarvisSpeakerProfileState = enrolled => {
+      const toggle = document.getElementById("speakerVerificationEnabled");
+      if (toggle) toggle.disabled = !enrolled;
+      refreshSpeakerSettings();
+    };
+
     function openSettings() {
       document.getElementById("settingsModal").classList.remove("hidden-view");
       document.getElementById("generalSettingsStatus").textContent = "";
@@ -1148,6 +1192,7 @@
       applyChatTheme(currentChatTheme, false);
       applyVoiceSettingsToControls();
       loadJarvisVoices();
+      refreshSpeakerSettings();
     }
 
     let jarvisSpeechMuted = false;
@@ -1289,6 +1334,27 @@
       document.getElementById(id).addEventListener("input", updateVoiceSettingLabels);
     });
     document.getElementById("saveVoiceSettings").addEventListener("click", saveVoiceSettings);
+    document.getElementById("enrollSpeakerVoice").addEventListener("click", () => {
+      if (!window.JarvisAndroid || typeof window.JarvisAndroid.enrollSpeakerVoice !== "function") {
+        document.getElementById("speakerVerificationStatus").textContent = "Abra JARVIS desde la aplicación Android para registrar su voz.";
+        return;
+      }
+      document.getElementById("speakerVerificationStatus").textContent = "Preparando el registro. La primera vez se descargará el modelo.";
+      window.JarvisAndroid.enrollSpeakerVoice();
+    });
+    document.getElementById("speakerVerificationEnabled").addEventListener("change", event => {
+      const status = document.getElementById("speakerVerificationStatus");
+      const enabled = event.target.checked;
+      const accepted = window.JarvisAndroid?.setSpeakerVerificationEnabled?.(enabled) === true;
+      if (!accepted) {
+        event.target.checked = false;
+        status.textContent = "Registre su voz antes de activar esta opción.";
+        return;
+      }
+      status.textContent = enabled
+        ? "Protección activada. JARVIS comprobará cada intervención."
+        : "Protección desactivada.";
+    });
     ["settingSpeakReplies","settingEnterToSend","settingReactorAnimations"].forEach(id => {
       document.getElementById(id).addEventListener("change", saveGeneralSettings);
     });
