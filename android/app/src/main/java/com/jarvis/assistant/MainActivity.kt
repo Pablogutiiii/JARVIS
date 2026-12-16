@@ -7,6 +7,9 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
@@ -19,6 +22,9 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var pendingWebPermissionRequest: PermissionRequest? = null
+    private var pendingNativeSpeechStart = false
+    private var nativeSpeechActive = false
+    private var speechRecognizer: SpeechRecognizer? = null
     private val trustedHost = "pablogutiiii.github.io"
     private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
 
@@ -109,7 +115,96 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun notifyWeb(method: String, value: String) {
+        if (!::webView.isInitialized) return
+        val safeValue = JSONObject.quote(value)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.$method && window.$method($safeValue);",
+                null
+            )
+        }
+    }
+
+    private fun startNativeSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            nativeSpeechActive = false
+            notifyWeb("onJarvisNativeSpeechError", "unavailable")
+            return
+        }
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) {}
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() {}
+
+                        override fun onError(error: Int) {
+                            nativeSpeechActive = false
+                            notifyWeb("onJarvisNativeSpeechError", error.toString())
+                        }
+
+                        override fun onResults(results: Bundle?) {
+                            nativeSpeechActive = false
+                            val text = results
+                                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                ?.firstOrNull()
+                                .orEmpty()
+                            notifyWeb("onJarvisNativeSpeechResult", text)
+                        }
+
+                        override fun onPartialResults(partialResults: Bundle?) {
+                            val text = partialResults
+                                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                ?.firstOrNull()
+                                .orEmpty()
+                            if (text.isNotBlank()) notifyWeb("onJarvisNativeSpeechPartial", text)
+                        }
+
+                        override fun onEvent(eventType: Int, params: Bundle?) {}
+                    })
+                }
+            }
+            nativeSpeechActive = true
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-ES")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            }
+            speechRecognizer?.startListening(intent)
+        } catch (_: Exception) {
+            nativeSpeechActive = false
+            notifyWeb("onJarvisNativeSpeechError", "start_failed")
+        }
+    }
+
     private inner class JarvisAndroidBridge {
+        @JavascriptInterface
+        fun startSpeechRecognition() {
+            runOnUiThread {
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pendingNativeSpeechStart = true
+                    requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MICROPHONE_PERMISSION_REQUEST)
+                } else {
+                    startNativeSpeechRecognition()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopSpeechRecognition() {
+            runOnUiThread {
+                pendingNativeSpeechStart = false
+                nativeSpeechActive = false
+                speechRecognizer?.cancel()
+            }
+        }
+
         @JavascriptInterface
         fun getLaunchableApplications(): String {
             val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -169,16 +264,19 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == MICROPHONE_PERMISSION_REQUEST) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             val request = pendingWebPermissionRequest
             pendingWebPermissionRequest = null
             if (request != null) {
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-                } else {
-                    request.deny()
-                    Toast.makeText(this, "El micrófono no está autorizado.", Toast.LENGTH_SHORT).show()
-                }
+                if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                else request.deny()
             }
+            if (pendingNativeSpeechStart) {
+                pendingNativeSpeechStart = false
+                if (granted) startNativeSpeechRecognition()
+                else notifyWeb("onJarvisNativeSpeechError", "permission_denied")
+            }
+            if (!granted) Toast.makeText(this, "El micrófono no está autorizado.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -215,6 +313,10 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         pendingWebPermissionRequest?.deny()
         pendingWebPermissionRequest = null
+        nativeSpeechActive = false
+        pendingNativeSpeechStart = false
+        speechRecognizer?.destroy()
+        speechRecognizer = null
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.removeJavascriptInterface("JarvisAndroid")
