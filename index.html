@@ -259,7 +259,9 @@
     body.no-reactor-motion .orb{animation:none!important}
     body.no-reactor-motion .reactor.is-speaking::before,body.no-reactor-motion .reactor.is-speaking::after{animation:none!important;opacity:0!important}
     @media(max-width:700px){.sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;width:280px;max-width:85vw;box-shadow:8px 0 30px #0008}.sidebar.hidden{width:0;max-width:0;min-width:0}.main{position:relative;z-index:1;padding:12px}.panel{padding:16px 12px}.composer{gap:5px}.composer button{padding:10px 9px}.orb{width:100px;height:100px}h1{font-size:27px}}
-  </style>
+      /* La memoria se utiliza internamente; no se muestra en la interfaz. */
+    #openMemories,.memory-modal{display:none!important}
+</style>
 </head>
 <body>
   <div class="app">
@@ -631,7 +633,7 @@
       }
     }
 
-    async function generateConversationTitle(messagesForTitle) {
+    async function generateConversationTitle(messagesForTitle, conversationId = currentConversationId) {
       const transcript = messagesForTitle
         .map(item => (item.role === "user" ? "USUARIO: " : "JARVIS: ") + item.content)
         .join("\n");
@@ -660,18 +662,18 @@
         .replace(/^[#*\s]+|[*\s]+$/g,"")
         .trim().slice(0,50);
       if (!title) return;
-      const {error} = await db.from("conversations").update({title}).eq("id",currentConversationId);
+      const {error} = await db.from("conversations").update({title}).eq("id",conversationId);
       if (error) throw error;
-      const conversation = conversations.find(item => item.id === currentConversationId);
+      const conversation = conversations.find(item => item.id === conversationId);
       if (conversation) conversation.title = title;
       renderHistory();
     }
 
-    async function createConversation(firstMessage) {
+    async function createConversation(firstMessage, projectId = currentProjectId) {
       const title = "Nueva conversación";
       const { data, error } = await db.from("conversations").insert({
         user_id: currentUser.id,
-        project_id: currentProjectId,
+        project_id: projectId,
         title: title || "Nuevo chat"
       }).select("id,title,project_id,created_at,updated_at").single();
       if (error) throw error;
@@ -683,15 +685,16 @@
 
     function fifty() { return 50; }
 
-    async function saveMessage(role, content) {
+    async function saveMessage(role, content, conversationId = currentConversationId, userId = currentUser?.id) {
       const { error } = await db.from("messages").insert({
-        conversation_id: currentConversationId,
-        user_id: currentUser.id,
+        conversation_id: conversationId,
+        user_id: userId,
         role,
         content
       });
       if (error) throw error;
-      await db.from("conversations").update({updated_at:new Date().toISOString()}).eq("id", currentConversationId);
+      const { error: updateError } = await db.from("conversations").update({updated_at:new Date().toISOString()}).eq("id", conversationId);
+      if (updateError) throw updateError;
     }
 
     async function loadMemories() {
@@ -737,10 +740,9 @@
       if (error) { alert("No se pudo borrar el recuerdo: " + error.message); return; }
       await loadMemories(); renderMemories();
     }
-    async function extractMemories(userMessage, assistantReply) {
-      if (!currentUser || userMessage.length < 8) return;
-      const userId = currentUser.id;
-      const scope = currentProjectId ? "project_" + currentProjectId + "_" : "global_";
+    async function extractMemories(userMessage, assistantReply, userId = currentUser?.id, projectId = currentProjectId) {
+      if (!userId || userMessage.length < 8) return;
+      const scope = projectId ? "project_" + projectId + "_" : "global_";
       const existing = memories.filter(item => item.memory_key.startsWith(scope)).map(item => ({key:item.memory_key.slice(scope.length),content:item.content}));
       const promptText = [
         "Eres el módulo de memoria de JARVIS. Analiza el mensaje del usuario y decide si contiene información útil para futuras conversaciones.",
@@ -796,10 +798,10 @@
       const normalized = String(text || "")
         .toLocaleLowerCase("es-ES")
         .normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[\u0300-\u036f]/g, "")
         .replace(/[¿?¡!.,;:]/g, "")
         .trim()
-        .replace(/\\s+/g, " ");
+        .replace(/\s+/g, " ");
       if (!/^(hola|hola jarvis)$/.test(normalized)) return null;
 
       const hour = new Date().getHours();
@@ -811,6 +813,10 @@
     async function sendMessage(text) {
       if (!text.trim() || !currentUser) return;
       const isNewConversation = !currentConversationId;
+      const userIdForTurn = currentUser.id;
+      const projectIdForTurn = currentProjectId;
+      const historyForTurn = [...history];
+      let conversationIdForTurn = currentConversationId;
       jarvisSpeechMuted = false;
       messageInput.value = "";
       const activeSynth = window.speechSynthesis;
@@ -824,15 +830,16 @@
       addBubble("user", clean);
       setStatus("JARVIS ESTÁ PENSANDO...");
       try {
-        if (!currentConversationId) await createConversation(clean);
-        await saveMessage("user", clean);
+        if (!currentConversationId) await createConversation(clean, projectIdForTurn);
+        conversationIdForTurn = currentConversationId;
+        await saveMessage("user", clean, conversationIdForTurn, userIdForTurn);
         const formatRule = "Trate siempre al usuario de usted y diríjase a él como señor. Mantenga un tono elegante, natural, respetuoso y cercano, sin tutearlo. Responda siempre de forma natural y coherente con la petición concreta. No utilice una frase de apertura fija ni comience todas las respuestas con «Claro que sí, señor» o «Esto es lo que he podido encontrar». Use «Claro que sí, señor» únicamente cuando encaje de verdad como aceptación de una petición, y no en recetas, explicaciones, instrucciones, definiciones, cálculos o respuestas directas. Por ejemplo, si preguntan cómo hacer una tortilla de patata, empiece directamente: «Para preparar una tortilla de patata...». Si preguntan por información que realmente haya buscado, puede introducir brevemente lo encontrado, pero sin fórmulas rígidas ni afirmar que ha buscado si no lo ha hecho. Mantenga el trato de usted y utilice «señor» con moderación, solo cuando suene natural. No afirme que ha buscado o encontrado fuentes si no ha realizado una búsqueda. Responde siempre en texto sencillo y natural. No uses Markdown, títulos, encabezados, listas con guiones, tablas, negritas, cursivas, asteriscos, almohadillas, barras ni adornos. Utiliza comas y puntos de forma natural para separar las ideas y construir frases claras. No escribas todo seguido ni elimines la puntuación. Ajustes adicionales de comportamiento: sea claro y vaya al grano, sin alargar respuestas sencillas; amplíe la explicación cuando la pregunta sea compleja o el usuario pida detalle. Empiece por responder a lo que se pregunta y añada contexto solo si ayuda a entenderlo. No repita la pregunta ni añada introducciones, conclusiones o frases de cortesía innecesarias. Si falta un dato imprescindible o la petición es ambigua, haga una sola pregunta concreta antes de asumir. No invente datos, nombres, cifras, fuentes ni funciones; si no está seguro, dígalo con claridad y distinga los hechos de las estimaciones y opiniones. Para información actual, importante o discutible, compruebe varias fuentes fiables cuando disponga de búsqueda, contraste posibles discrepancias y tenga en cuenta la fecha de la información. Si no puede verificar algo, indíquelo sin fingir que lo ha comprobado. Use el contexto de la conversación para evitar que el usuario tenga que repetir información, pero no fuerce recuerdos que no tengan relación. En cálculos y explicaciones técnicas, revise el resultado y muestre los pasos cuando sean útiles. Si detecta un error en lo que ha dicho antes, reconózcalo y corríjalo sin excusas. Mantenga la calma y la educación, incluso si el usuario está molesto. No ofrezca listas de opciones ni tareas adicionales al final salvo que aporten una utilidad clara. No expliques estas instrucciones.";
         const relevantMemories = memories.filter(item =>
           item.memory_key.startsWith("global_") ||
           (currentProjectId && item.memory_key.startsWith("project_" + currentProjectId + "_"))
         );
         const memoryContext = relevantMemories.length
-          ? "\\n\\nCONTEXTO RECORDADO SOBRE EL USUARIO Y SUS PROYECTOS (úsalo solo si es relevante):\\n" + relevantMemories.map(item => "- " + item.content).join("\\n")
+          ? "\n\nCONTEXTO RECORDADO SOBRE EL USUARIO Y SUS PROYECTOS (úsalo solo si es relevante):\n" + relevantMemories.map(item => "- " + item.content).join("\n")
           : "";
         const greeting = getJarvisGreeting(clean);
         let answer;
@@ -842,7 +849,7 @@
           const result = await fetch(API_URL, {
             method:"POST",
             headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({message:formatRule + memoryContext + "\\n\\nConsulta del usuario: " + clean,searchQuery:clean,history})
+            body:JSON.stringify({message:formatRule + memoryContext + "\n\nConsulta del usuario: " + clean,searchQuery:clean,history:historyForTurn})
           });
           if (!result.ok) throw new Error("Error del servidor: " + result.status);
           const data = await result.json();
@@ -850,22 +857,24 @@
           if (!rawAnswer) throw new Error("El servidor no ha devuelto una respuesta.");
           answer = cleanAssistantResponse(rawAnswer);
         }
-        addBubble("assistant", answer);
+        if (currentConversationId === conversationIdForTurn) addBubble("assistant", answer);
         // Iniciar la locución en cuanto aparece la respuesta, sin esperar a tareas secundarias.
-        speak(answer);
-        saveMessage("assistant", answer).catch(error => console.warn("No se pudo guardar la respuesta", error));
-        history.push({role:"user",content:clean},{role:"assistant",content:answer});
-        if (history.length > 20) history = history.slice(-20);
+        const didSpeak = speak(answer);
+        if (!didSpeak) resumeVoiceAfterReply?.();
+        saveMessage("assistant", answer, conversationIdForTurn, userIdForTurn).catch(error => console.warn("No se pudo guardar la respuesta", error));
+        const updatedHistory = [...historyForTurn, {role:"user",content:clean},{role:"assistant",content:answer}].slice(-20);
+        if (currentConversationId === conversationIdForTurn) history = updatedHistory;
         if (isNewConversation) {
-          try { await generateConversationTitle(history); }
+          try { await generateConversationTitle(updatedHistory, conversationIdForTurn); }
           catch (error) { console.warn("No se pudo generar el título de la conversación", error); }
         }
-        extractMemories(clean, answer).catch(error => console.warn("No se pudo actualizar la memoria", error));
+        extractMemories(clean, answer, userIdForTurn, projectIdForTurn).catch(error => console.warn("No se pudo actualizar la memoria", error));
         loadConversations().then(() => renderHistory()).catch(error => console.warn("No se pudo actualizar el historial", error));
         setStatus("JARVIS ACTIVO");
       } catch (error) {
-        addBubble("assistant", "No he podido completar la operación. " + error.message);
+        if (!conversationIdForTurn || currentConversationId === conversationIdForTurn) addBubble("assistant", "No he podido completar la operación. " + error.message);
         setStatus("ERROR");
+        resumeVoiceAfterReply?.();
       }
     }
 
@@ -1128,12 +1137,13 @@
     }
 
     let jarvisSpeechMuted = false;
+    let resumeVoiceAfterReply = null;
 
     function speak(text) {
       const reactor = document.querySelector(".reactor");
-      if (jarvisSpeechMuted || !generalSettings.speakReplies || !("speechSynthesis" in window)) return;
+      if (jarvisSpeechMuted || !generalSettings.speakReplies || !("speechSynthesis" in window)) return false;
       const clean = cleanTextForSpeech(text);
-      if (!clean) return;
+      if (!clean) return false;
 
       const synth = window.speechSynthesis;
       // No reiniciar el motor si la locución anterior ya terminó: en algunos
@@ -1149,13 +1159,20 @@
       speech.rate = jarvisVoiceSettings.rate || 0.96;
       speech.pitch = jarvisVoiceSettings.pitch || 1.0;
       speech.onstart = () => reactor?.classList.add("is-speaking");
-      speech.onend = () => reactor?.classList.remove("is-speaking");
-      speech.onerror = () => reactor?.classList.remove("is-speaking");
+      speech.onend = () => {
+        reactor?.classList.remove("is-speaking");
+        resumeVoiceAfterReply?.();
+      };
+      speech.onerror = () => {
+        reactor?.classList.remove("is-speaking");
+        resumeVoiceAfterReply?.();
+      };
 
       // Reactivar primero el motor evita que la primera locución quede esperando
       // en navegadores que conservan el estado pausado tras una cancelación.
       if (synth.paused) synth.resume();
       synth.speak(speech);
+      return true;
     }
 
     async function enterApp(user) {
@@ -1299,28 +1316,30 @@
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
+      let voiceModeEnabled = false;
       let isListening = false;
       let stopRequestedByUser = false;
+      let autoSubmitRequested = false;
       let finalTranscript = "";
       let recognitionHadError = false;
       let recognitionStarted = false;
+      let voiceTurnPending = false;
       let vadStream = null;
       let vadContext = null;
       let vadFrame = 0;
       let silenceStartedAt = 0;
       let voiceDetected = false;
-      let lastSpeechAt = 0;
       let pausePunctuation = "";
-      let pausePunctuationAppliedAt = 0;
+      let restartTimer = null;
 
-      function resetMicrophoneButton() {
-        isListening = false;
-        micButton.classList.remove("listening");
-        micButton.textContent = "🎙️";
-        micButton.title = "Hablar";
+      function updateMicButton() {
+        micButton.classList.toggle("listening", voiceModeEnabled);
+        micButton.textContent = voiceModeEnabled ? "■" : "🎙️";
+        micButton.title = voiceModeEnabled ? "Desactivar modo voz" : "Activar modo voz";
+        micButton.setAttribute("aria-label", micButton.title);
       }
 
-      function stopVoiceAnalysis() {
+      function stopVoiceAnalysis(preservePunctuation = false) {
         if (vadFrame) cancelAnimationFrame(vadFrame);
         vadFrame = 0;
         if (vadStream) vadStream.getTracks().forEach(track => track.stop());
@@ -1331,21 +1350,29 @@
         }
         silenceStartedAt = 0;
         voiceDetected = false;
-        pausePunctuation = "";
-        pausePunctuationAppliedAt = 0;
+        if (!preservePunctuation) pausePunctuation = "";
+      }
+
+      function scheduleRecognitionRestart(delay = 450) {
+        clearTimeout(restartTimer);
+        if (!voiceModeEnabled || voiceTurnPending) return;
+        restartTimer = setTimeout(() => {
+          if (voiceModeEnabled && !isListening && !recognitionStarted && !voiceTurnPending) {
+            startRecognitionSession();
+          }
+        }, delay);
       }
 
       async function startVoiceAnalysis() {
         if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
-          setStatus("ESCUCHANDO... (DETECCIÓN BÁSICA)");
+          setStatus("ESCUCHANDO...");
           return;
         }
         try {
-          // El analizador solo mide nivel de sonido; no guarda ni envía el audio.
           vadStream = await navigator.mediaDevices.getUserMedia({ audio: {
             echoCancellation: true, noiseSuppression: true, autoGainControl: true
           }});
-          if (!isListening) {
+          if (!isListening || !voiceModeEnabled) {
             stopVoiceAnalysis();
             return;
           }
@@ -1357,7 +1384,7 @@
           const samples = new Uint8Array(analyser.fftSize);
 
           const analyse = () => {
-            if (!isListening || !vadContext) return;
+            if (!isListening || !voiceModeEnabled || !vadContext) return;
             analyser.getByteTimeDomainData(samples);
             let sum = 0;
             for (let i = 0; i < samples.length; i++) {
@@ -1366,46 +1393,101 @@
             }
             const rms = Math.sqrt(sum / samples.length);
             const now = performance.now();
-            // Umbral conservador para ignorar ruido ambiente y detectar voz normal.
+
             if (rms > 0.022) {
               voiceDetected = true;
-              lastSpeechAt = now;
               silenceStartedAt = 0;
             } else if (voiceDetected) {
               if (!silenceStartedAt) silenceStartedAt = now;
               const silenceDuration = now - silenceStartedAt;
-              // Las pausas se usan para puntuar, no para apagar el modo voz.
-              // 650 ms sugiere coma; 1,25 s sugiere cierre de idea.
               if (silenceDuration >= 650 && silenceDuration < 1250 && !pausePunctuation) {
                 pausePunctuation = ",";
-                pausePunctuationAppliedAt = now;
               } else if (silenceDuration >= 1250 && pausePunctuation !== ".") {
                 pausePunctuation = ".";
-                pausePunctuationAppliedAt = now;
               }
-            } else {
-              // Al volver a detectar voz, la pausa queda pendiente para el siguiente
-              // fragmento definitivo reconocido por el navegador.
-              if (pausePunctuation) {
-                // Se conserva hasta que SpeechRecognition entregue el siguiente resultado final.
+
+              if (silenceDuration >= 1900 && finalTranscript.trim() && !autoSubmitRequested) {
+                autoSubmitRequested = true;
+                isListening = false;
+                stopVoiceAnalysis(true);
+                setStatus("PROCESANDO DICTADO...");
+                try { recognition.stop(); } catch (_) {}
+                return;
               }
             }
             vadFrame = requestAnimationFrame(analyse);
           };
           vadFrame = requestAnimationFrame(analyse);
         } catch (error) {
-          console.warn("No se pudo iniciar el análisis de audio; continúa el reconocimiento normal:", error);
+          console.warn("No se pudo iniciar el detector de pausas; se mantiene el reconocimiento normal:", error);
           stopVoiceAnalysis();
-          setStatus("ESCUCHANDO... (DETECCIÓN BÁSICA)");
+          setStatus("ESCUCHANDO...");
         }
       }
 
+      function startRecognitionSession() {
+        if (!voiceModeEnabled || isListening || recognitionStarted || voiceTurnPending) return;
+        finalTranscript = "";
+        pausePunctuation = "";
+        recognitionHadError = false;
+        autoSubmitRequested = false;
+        stopRequestedByUser = false;
+        messageInput.value = "";
+        try {
+          recognition.start();
+          recognitionStarted = true;
+          isListening = true;
+          updateMicButton();
+          setStatus("ESCUCHANDO...");
+          startVoiceAnalysis();
+        } catch (error) {
+          recognitionStarted = false;
+          isListening = false;
+          console.warn("No se pudo iniciar el reconocimiento:", error);
+          setStatus("REINTENTANDO MICRÓFONO...");
+          scheduleRecognitionRestart(900);
+        }
+      }
+
+      function submitRecognizedPhrase() {
+        let spoken = finalTranscript.trim();
+        if (spoken && pausePunctuation && !/[.!?…]$/.test(spoken)) {
+          spoken = spoken.replace(/[,.!?;:]?$/, "") + pausePunctuation;
+        }
+        spoken = spoken.replace(/\s+([,.;:!?])/g, "$1");
+        if (spoken && !/[.!?…]$/.test(spoken)) spoken += ".";
+        finalTranscript = "";
+        pausePunctuation = "";
+        if (!spoken) {
+          messageInput.value = "";
+          if (voiceModeEnabled) scheduleRecognitionRestart(450);
+          else setStatus("NO SE HA DETECTADO NINGUNA FRASE");
+          return;
+        }
+
+        messageInput.value = spoken;
+        setStatus("PROCESANDO DICTADO...");
+        voiceTurnPending = true;
+        Promise.resolve(sendMessage(spoken)).finally(() => {
+          voiceTurnPending = false;
+          if (voiceModeEnabled && !window.speechSynthesis?.speaking) scheduleRecognitionRestart(500);
+        });
+      }
+
       micButton.addEventListener("click", () => {
-        if (isListening) {
+        if (voiceModeEnabled) {
+          voiceModeEnabled = false;
+          clearTimeout(restartTimer);
           stopRequestedByUser = true;
           isListening = false;
+          updateMicButton();
           stopVoiceAnalysis();
-          try { recognition.stop(); } catch (_) {}
+          if (recognitionStarted) {
+            try { recognition.stop(); } catch (_) {}
+          } else {
+            stopRequestedByUser = false;
+            setStatus("MODO VOZ DESACTIVADO");
+          }
           return;
         }
 
@@ -1415,44 +1497,31 @@
         }
 
         window.speechSynthesis?.cancel();
-        finalTranscript = "";
-        recognitionHadError = false;
-        stopRequestedByUser = false;
-        messageInput.value = "";
-        try {
-          recognition.start();
-          recognitionStarted = true;
-          isListening = true;
-          micButton.classList.add("listening");
-          micButton.textContent = "■";
-          micButton.title = "Terminar dictado";
-          setStatus("ESCUCHANDO...");
-          startVoiceAnalysis();
-        } catch (error) {
-          recognitionStarted = false;
-          resetMicrophoneButton();
-          stopVoiceAnalysis();
-          setStatus("NO SE PUDO INICIAR EL MICRÓFONO");
-          console.error("Error al iniciar el reconocimiento:", error);
-        }
+        voiceModeEnabled = true;
+        updateMicButton();
+        startRecognitionSession();
       });
+
+      recognition.onstart = () => {
+        recognitionStarted = true;
+        isListening = true;
+        updateMicButton();
+        setStatus("ESCUCHANDO...");
+      };
 
       recognition.onresult = event => {
         let interimTranscript = "";
-        for (let i = 0; i < event.results.length; i++) {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
           const result = event.results[i];
           const transcript = result[0]?.transcript || "";
           if (result.isFinal) {
-            if (i >= event.resultIndex) {
-              const nextPart = transcript.trim();
-              if (nextPart) {
-                if (finalTranscript.trim() && pausePunctuation) {
-                  finalTranscript = finalTranscript.trimEnd().replace(/[,.!?;:]?$/, "") + pausePunctuation + " ";
-                }
-                finalTranscript += nextPart + " ";
-                pausePunctuation = "";
-                pausePunctuationAppliedAt = 0;
+            const nextPart = transcript.trim();
+            if (nextPart) {
+              if (finalTranscript.trim() && pausePunctuation) {
+                finalTranscript = finalTranscript.trimEnd().replace(/[,.!?;:]?$/, "") + pausePunctuation + " ";
               }
+              finalTranscript += nextPart + " ";
+              pausePunctuation = "";
             }
           } else {
             interimTranscript += transcript;
@@ -1462,57 +1531,65 @@
       };
 
       recognition.onerror = event => {
+        const fatal = event.error === "not-allowed" || event.error === "service-not-allowed" || event.error === "audio-capture";
         recognitionHadError = true;
         const messages = {
           "not-allowed": "PERMITA EL ACCESO AL MICRÓFONO",
           "service-not-allowed": "EL NAVEGADOR BLOQUEÓ EL MICRÓFONO",
-          "no-speech": "NO SE DETECTÓ VOZ",
+          "no-speech": "NO SE DETECTÓ VOZ, SIGO DISPONIBLE",
           "audio-capture": "NO SE ENCONTRÓ UN MICRÓFONO",
-          "network": "FALLO DE RED EN EL RECONOCIMIENTO"
+          "network": "FALLO DE RED EN EL RECONOCIMIENTO, REINTENTANDO",
+          "aborted": "REINICIANDO EL MICRÓFONO"
         };
         setStatus(messages[event.error] || "ERROR DE RECONOCIMIENTO DE VOZ");
         console.warn("Error de reconocimiento de voz:", event.error);
+        if (fatal) {
+          voiceModeEnabled = false;
+          isListening = false;
+          stopVoiceAnalysis();
+          updateMicButton();
+        }
       };
 
       recognition.onend = () => {
         recognitionStarted = false;
-        // Algunos navegadores cierran el reconocimiento aunque continuous esté activado.
-        // Si el usuario sigue hablando, se vuelve a abrir sin perder el texto acumulado.
-        if (isListening && !recognitionHadError && !stopRequestedByUser) {
-          try {
-            recognition.start();
-            recognitionStarted = true;
-            return;
-          } catch (error) {
-            console.warn("No se pudo reanudar el reconocimiento:", error);
-          }
-        }
+        isListening = false;
+        stopVoiceAnalysis(true);
 
-        const spoken = finalTranscript.trim();
-        resetMicrophoneButton();
-        stopVoiceAnalysis();
-
-        if (spoken && !recognitionHadError) {
-          // El botón del micrófono finaliza manualmente el dictado; las pausas
-          // intermedias ya se han convertido en comas o puntos cuando hay texto posterior.
-          const punctuated = spoken.replace(/\s+([,.;:!?])/g, "$1");
-          const finishedText = /[.!?…]$/.test(punctuated) ? punctuated : punctuated + ".";
-          messageInput.value = finishedText;
-          setStatus("PROCESANDO DICTADO...");
-          sendMessage(finishedText);
-        } else if (!recognitionHadError) {
-          messageInput.value = "";
-          setStatus("NO SE HA DETECTADO NINGUNA FRASE");
-        }
-        finalTranscript = "";
+        const shouldSubmit = autoSubmitRequested || stopRequestedByUser || (voiceModeEnabled && finalTranscript.trim().length > 0);
+        autoSubmitRequested = false;
         stopRequestedByUser = false;
+
+        if (shouldSubmit && finalTranscript.trim()) {
+          submitRecognizedPhrase();
+          return;
+        }
+
+        if (recognitionHadError) {
+          recognitionHadError = false;
+          if (voiceModeEnabled) scheduleRecognitionRestart(1000);
+          else updateMicButton();
+          return;
+        }
+
+        if (voiceModeEnabled) {
+          scheduleRecognitionRestart(450);
+        } else {
+          updateMicButton();
+          setStatus("MODO VOZ DESACTIVADO");
+        }
       };
+
+      resumeVoiceAfterReply = () => {
+        if (voiceModeEnabled && !voiceTurnPending) scheduleRecognitionRestart(500);
+      };
+      updateMicButton();
     } else {
       micButton.disabled = true;
       micButton.title = "El reconocimiento de voz no es compatible con este navegador";
+      micButton.setAttribute("aria-label", micButton.title);
       setStatus("RECONOCIMIENTO DE VOZ NO COMPATIBLE");
     }
-
 
     // Controles exclusivos de la aplicación Android. En la web normal no aparecen.
     if (window.JarvisAndroid && typeof window.JarvisAndroid.getLaunchableApplications === "function") {
@@ -1532,11 +1609,35 @@
       const openApp = document.createElement("button");
       openApp.type = "button";
       openApp.textContent = "Abrir aplicación";
+      const pickContact = document.createElement("button");
+      pickContact.type = "button";
+      pickContact.textContent = "Seleccionar contacto";
       const appStatus = document.createElement("span");
       appStatus.setAttribute("aria-live", "polite");
       appStatus.style.cssText = "width:100%;font-size:11px;color:#9fc2d1;text-align:center";
-      nativeTools.append(title, appSelect, refreshApps, openApp, appStatus);
+      nativeTools.append(title, appSelect, refreshApps, openApp, pickContact, appStatus);
       document.querySelector(".composer")?.insertAdjacentElement("afterend", nativeTools);
+
+      window.onJarvisContactPicked = contact => {
+        const name = String(contact?.name || "").trim();
+        const phone = String(contact?.phone || "").trim();
+        if (!name && !phone) {
+          appStatus.textContent = "No se ha podido leer el contacto seleccionado.";
+          return;
+        }
+        messageInput.value = "Contacto seleccionado: " + [name, phone].filter(Boolean).join(" · ");
+        messageInput.focus();
+        appStatus.textContent = "Contacto preparado. Revise el mensaje antes de enviarlo.";
+      };
+
+      pickContact.addEventListener("click", () => {
+        try {
+          window.JarvisAndroid.pickContact();
+          appStatus.textContent = "Seleccione un contacto en el teléfono.";
+        } catch (error) {
+          appStatus.textContent = "No se pudo abrir la agenda del dispositivo.";
+        }
+      });
 
       function loadInstalledApps() {
         appStatus.textContent = "Consultando aplicaciones del dispositivo...";
@@ -1570,7 +1671,7 @@
         }
         try {
           const launched = window.JarvisAndroid.launchApplication(packageName);
-          appStatus.textContent = launched ? "Solicitud enviada al dispositivo." : "No se pudo abrir esa aplicación.";
+          appStatus.textContent = launched ? "Abriendo aplicación..." : "No se pudo abrir esa aplicación.";
         } catch (error) {
           appStatus.textContent = "Android no ha podido abrir la aplicación.";
         }
@@ -1578,14 +1679,7 @@
       loadInstalledApps();
     }
 
-    db.auth.onAuthStateChange((_event, session) => {
-      if (session?.user && !currentUser) enterApp(session.user);
-    });
-    (async () => {
-      const {data:{session}} = await db.auth.getSession();
-      if (session?.user) await enterApp(session.user);
-      else { syncStatus.textContent = "NUBE: ESPERANDO SESIÓN"; }
-    })();
+
   </script>
 </body>
 </html>
