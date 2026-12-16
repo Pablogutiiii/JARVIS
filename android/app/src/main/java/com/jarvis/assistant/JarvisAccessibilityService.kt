@@ -1,0 +1,95 @@
+package com.jarvis.assistant
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import java.util.Locale
+
+/**
+ * Servicio opcional. Solo ejecuta acciones explícitas solicitadas desde JARVIS.
+ * No registra, transmite ni almacena el contenido de otras aplicaciones.
+ */
+class JarvisAccessibilityService : AccessibilityService() {
+    companion object {
+        @Volatile private var instance: JarvisAccessibilityService? = null
+        fun isRunning(): Boolean = instance != null
+        fun clickVisibleText(label: String): Boolean = instance?.clickText(label) ?: false
+        fun setFocusedField(text: String): Boolean = instance?.setText(text) ?: false
+        fun scroll(forward: Boolean): Boolean = instance?.scrollScreen(forward) ?: false
+        fun goBack(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_BACK) ?: false
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        serviceInfo = serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    private fun normalize(value: CharSequence?): String =
+        value?.toString()?.trim()?.lowercase(Locale("es", "ES"))
+            ?.replace(Regex("\\s+"), " ") ?: ""
+
+    private fun clickText(label: String): Boolean {
+        val wanted = normalize(label).take(100)
+        if (wanted.isBlank()) return false
+        // Operaciones de alto impacto requieren intervención manual.
+        val blocked = listOf("enviar", "send", "pagar", "payment", "comprar", "buy",
+            "eliminar", "borrar", "delete", "publicar", "post", "confirmar",
+            "transferir", "transfer", "llamar", "call", "suscribir")
+        if (blocked.any { wanted == it || wanted.contains(it) }) return false
+        val root = rootInActiveWindow ?: return false
+        val nodes = root.findAccessibilityNodeInfosByText(label)
+        val target = nodes.firstOrNull { node ->
+            val text = normalize(node.text)
+            val description = normalize(node.contentDescription)
+            (text == wanted || description == wanted) && node.isVisibleToUser && node.isEnabled
+        }
+        var clickable = target
+        while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+        val result = clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        nodes.forEach { it.recycle() }
+        return result
+    }
+
+    private fun setText(text: String): Boolean {
+        if (text.length > 2000) return false
+        val root = rootInActiveWindow ?: return false
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        if (!focused.isEditable || !focused.isFocused) return false
+        val args = android.os.Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        val result = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        focused.recycle()
+        return result
+    }
+
+    private fun scrollScreen(forward: Boolean): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val nodes = ArrayList<AccessibilityNodeInfo>()
+        fun collect(node: AccessibilityNodeInfo) {
+            if (node.isScrollable) nodes.add(node)
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::collect)
+        }
+        collect(root)
+        val target = nodes.firstOrNull()
+        val result = target?.performAction(
+            if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        ) == true
+        nodes.forEach { it.recycle() }
+        return result
+    }
+}
