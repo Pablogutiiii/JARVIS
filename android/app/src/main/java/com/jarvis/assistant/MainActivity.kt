@@ -547,7 +547,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setScreenBrightness(percent: Int): Boolean {
-            if (!Settings.System.canWrite(this)) {
+            if (!Settings.System.canWrite(this@MainActivity)) {
                 openBrightnessPermissionSettings()
                 return false
             }
@@ -560,7 +560,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun canChangeScreenBrightness(): Boolean = Settings.System.canWrite(this)
+        fun canChangeScreenBrightness(): Boolean = Settings.System.canWrite(this@MainActivity)
 
         @JavascriptInterface
         fun openBrightnessPermissionSettings() {
