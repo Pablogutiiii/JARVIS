@@ -677,6 +677,8 @@
           const expanded = expandedProjectIds.has(project.id);
           const group = document.createElement("div");
           group.className = "history-project";
+          const projectRow = document.createElement("div");
+          projectRow.className = "history-row";
           const toggle = document.createElement("button");
           toggle.type = "button";
           toggle.className = "history-project-toggle" + (projectFilter.value === project.id ? " selected" : "");
@@ -692,7 +694,15 @@
             expandedProjectIds.has(project.id) ? expandedProjectIds.delete(project.id) : expandedProjectIds.add(project.id);
             renderHistory();
           });
-          group.appendChild(toggle);
+          const removeProject = document.createElement("button");
+          removeProject.className = "history-delete";
+          removeProject.type = "button";
+          removeProject.textContent = "🗑";
+          removeProject.title = "Eliminar proyecto";
+          removeProject.setAttribute("aria-label", "Eliminar proyecto " + project.name);
+          removeProject.addEventListener("click", () => deleteProject(project.id));
+          projectRow.append(toggle, removeProject);
+          group.appendChild(projectRow);
 
           if (expanded) {
             const children = document.createElement("div");
@@ -751,6 +761,38 @@
       } catch (error) {
         setStatus("ERROR AL ELIMINAR");
         alert("No se pudo eliminar la conversación: " + error.message);
+      }
+    }
+
+    async function deleteProject(id) {
+      const project = projects.find(item => item.id === id);
+      if (!project) return;
+      const linkedCount = conversations.filter(item => item.project_id === id).length;
+      const detail = linkedCount
+        ? " Sus " + linkedCount + " chat(s) se conservarán y pasarán a «Chats sin proyecto»."
+        : "";
+      if (!confirm('¿Seguro que quieres eliminar el proyecto "' + project.name + '"? Esta acción no se puede deshacer.' + detail)) return;
+
+      try {
+        setStatus("ELIMINANDO PROYECTO...");
+        // Desvincular primero los chats para evitar borrarlos por una posible regla en cascada.
+        const { error: unlinkError } = await db.from("conversations").update({project_id:null}).eq("project_id", id);
+        if (unlinkError) throw unlinkError;
+        const { error: projectError } = await db.from("projects").delete().eq("id", id);
+        if (projectError) throw projectError;
+
+        conversations = conversations.map(item => item.project_id === id ? {...item, project_id:null} : item);
+        projects = projects.filter(item => item.id !== id);
+        expandedProjectIds.delete(id);
+        if (projectFilter.value === id) projectFilter.value = "none";
+        if (currentProjectId === id) currentProjectId = null;
+        renderHistory();
+        setStatus("JARVIS ACTIVO");
+      } catch (error) {
+        setStatus("ERROR AL ELIMINAR");
+        alert("No se pudo eliminar el proyecto: " + error.message);
+        // Recargar el estado real de la nube por si la desvinculación sí se completó.
+        Promise.all([loadProjects(), loadConversations()]).catch(() => {});
       }
     }
 
