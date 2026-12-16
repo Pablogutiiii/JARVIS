@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">J.A.R.V.I.S.</string>
+    <string name="jarvis_accessibility_description">Permite a JARVIS pulsar elementos visibles y escribir en el campo que el usuario haya seleccionado, solo cuando recibe una orden explícita.</string>
+</resources>
