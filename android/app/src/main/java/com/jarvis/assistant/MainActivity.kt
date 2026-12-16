@@ -17,24 +17,7 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val trustedHost = "pablogutiiii.github.io"
-    private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
-
-    private val contactPicker = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val contactUri: Uri? = result.data?.data
-            val contact = contactUri?.let { readPickedContact(it) }
-            val payload = JSONObject().apply {
-                put("name", contact?.first ?: "")
-                put("phone", contact?.second ?: "")
-            }
-            webView.evaluateJavascript(
-                "window.onJarvisContactPicked && window.onJarvisContactPicked($payload);",
-                null
-            )
-        }
-    }
+    private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"\n\n    companion object { private const val CONTACT_PICK_REQUEST = 4102 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,7 +87,7 @@ class MainActivity : Activity() {
                     Intent.ACTION_PICK,
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI
                 )
-                contactPicker.launch(intent)
+                startActivityForResult(intent, CONTACT_PICK_REQUEST)
             }
         }
 
@@ -130,6 +113,23 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 false
             }
+        }
+    }
+
+    @Deprecated("Deprecated by Android, retained for broad platform compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CONTACT_PICK_REQUEST && resultCode == RESULT_OK) {
+            val contactUri: Uri? = data?.data
+            val contact = contactUri?.let { readPickedContact(it) }
+            val payload = JSONObject().apply {
+                put("name", contact?.first ?: "")
+                put("phone", contact?.second ?: "")
+            }
+            webView.evaluateJavascript(
+                "window.onJarvisContactPicked && window.onJarvisContactPicked($payload);",
+                null
+            )
         }
     }
 
