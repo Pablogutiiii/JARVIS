@@ -19,8 +19,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         @Volatile private var instance: JarvisAccessibilityService? = null
         fun isRunning(): Boolean = instance != null
         fun clickVisibleText(label: String): Boolean = instance?.onMain { it.clickText(label) } ?: false
-        fun selectBluetoothDevice(label: String): Int = instance?.onMain { it.selectBluetoothDeviceByName(label) } ?: 0
-        fun selectWifiNetwork(label: String): Int = instance?.onMain { it.selectBluetoothDeviceByName(label) } ?: 0
+        fun selectBluetoothDevice(label: String): Int = instance?.onMainInt { it.selectBluetoothDeviceByName(label) } ?: 0
+        fun selectWifiNetwork(label: String): Int = instance?.onMainInt { it.selectBluetoothDeviceByName(label) } ?: 0
         fun setFocusedField(text: String): Boolean = instance?.onMain { it.setText(text) } ?: false
         fun scroll(forward: Boolean): Boolean = instance?.onMain { it.scrollScreen(forward) } ?: false
         fun goBack(): Boolean = instance?.onMain { it.performGlobalAction(GLOBAL_ACTION_BACK) } ?: false
@@ -30,6 +30,22 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun onMainInt(action: (JarvisAccessibilityService) -> Int): Int {
+        if (Looper.myLooper() == Looper.getMainLooper()) return action(this)
+        val latch = CountDownLatch(1)
+        var result = 0
+        mainHandler.post {
+            result = action(this)
+            latch.countDown()
+        }
+        return try {
+            if (latch.await(1500, TimeUnit.MILLISECONDS)) result else 0
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            0
+        }
+    }
 
     private fun onMain(action: (JarvisAccessibilityService) -> Boolean): Boolean {
         if (Looper.myLooper() == Looper.getMainLooper()) return action(this)
