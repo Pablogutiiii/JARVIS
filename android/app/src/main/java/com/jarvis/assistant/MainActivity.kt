@@ -17,7 +17,9 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val trustedHost = "pablogutiiii.github.io"
-    private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"\n\n    companion object { private const val CONTACT_PICK_REQUEST = 4102 }
+    private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
+
+    companion object { private const val CONTACT_PICK_REQUEST = 4102 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
