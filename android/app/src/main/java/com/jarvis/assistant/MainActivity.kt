@@ -584,6 +584,49 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun connectBluetoothDevice(deviceName: String): Boolean {
+            val cleanName = deviceName.trim().take(80)
+            if (cleanName.isBlank() || !JarvisAccessibilityService.isRunning()) return false
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                    var attempts = 0
+                    val findAndSelect = object : Runnable {
+                        override fun run() {
+                            attempts++
+                            when (JarvisAccessibilityService.selectBluetoothDevice(cleanName)) {
+                                2 -> Toast.makeText(
+                                    this@MainActivity,
+                                    "$cleanName ya aparece conectado.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                1 -> Toast.makeText(
+                                    this@MainActivity,
+                                    "He seleccionado $cleanName. Si Android solicita confirmación, acéptela.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                else -> if (attempts < 14) {
+                                    handler.postDelayed(this, 500)
+                                } else {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "No he encontrado $cleanName en los dispositivos Bluetooth visibles.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                    handler.postDelayed(findAndSelect, 1200)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "No se han podido abrir los ajustes Bluetooth.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
         fun openInternetSettings() {
             runOnUiThread {
                 try {
