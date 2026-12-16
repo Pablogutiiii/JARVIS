@@ -810,8 +810,11 @@
       return "Buenas noches, señor. ¿En qué puedo ayudarle?";
     }
 
+    let messageSending = false;
+
     async function sendMessage(text) {
-      if (!text.trim() || !currentUser) return;
+      if (!text.trim() || !currentUser || messageSending) return;
+      messageSending = true;
       const isNewConversation = !currentConversationId;
       const userIdForTurn = currentUser.id;
       const projectIdForTurn = currentProjectId;
@@ -875,6 +878,8 @@
         if (!conversationIdForTurn || currentConversationId === conversationIdForTurn) addBubble("assistant", "No he podido completar la operación. " + error.message);
         setStatus("ERROR");
         resumeVoiceAfterReply?.();
+      } finally {
+        messageSending = false;
       }
     }
 
