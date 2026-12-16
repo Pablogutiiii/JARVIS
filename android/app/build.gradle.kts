@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -13,4 +14,9 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+}
+
+dependencies {
+    implementation("com.google.ai.edge.litert:litert:2.1.4")
+    implementation("com.github.wendykierp:JTransforms:3.1")
 }
