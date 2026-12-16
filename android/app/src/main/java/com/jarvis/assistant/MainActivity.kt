@@ -627,6 +627,49 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun connectWifiNetwork(networkName: String): Boolean {
+            val cleanName = networkName.trim().take(80)
+            if (cleanName.isBlank() || !JarvisAccessibilityService.isRunning()) return false
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                    var attempts = 0
+                    val findAndSelect = object : Runnable {
+                        override fun run() {
+                            attempts++
+                            when (JarvisAccessibilityService.selectWifiNetwork(cleanName)) {
+                                2 -> Toast.makeText(
+                                    this@MainActivity,
+                                    "La red $cleanName ya aparece conectada.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                1 -> Toast.makeText(
+                                    this@MainActivity,
+                                    "He seleccionado la red $cleanName. Si solicita contraseña o confirmación, introdúzcala.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                else -> if (attempts < 16) {
+                                    handler.postDelayed(this, 500)
+                                } else {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "No he encontrado la red $cleanName en la lista Wi-Fi.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                    handler.postDelayed(findAndSelect, 1200)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "No se han podido abrir los ajustes Wi-Fi.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
         fun openInternetSettings() {
             runOnUiThread {
                 try {
