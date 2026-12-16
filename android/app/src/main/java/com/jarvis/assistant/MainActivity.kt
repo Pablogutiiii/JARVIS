@@ -114,6 +114,8 @@ class MainActivity : Activity() {
         fun getLaunchableApplications(): String {
             val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+                .distinctBy { it.activityInfo.packageName }
+                .filter { it.activityInfo.packageName != this@MainActivity.packageName }
                 .map { info ->
                     JSONObject().apply {
                         put("label", info.loadLabel(packageManager).toString())
@@ -131,7 +133,11 @@ class MainActivity : Activity() {
                     Intent.ACTION_PICK,
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI
                 )
-                startActivityForResult(intent, CONTACT_PICK_REQUEST)
+                try {
+                    startActivityForResult(intent, CONTACT_PICK_REQUEST)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "No se ha podido abrir la agenda.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
@@ -140,15 +146,15 @@ class MainActivity : Activity() {
             if (!packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
                 return false
             }
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
             return try {
                 runOnUiThread {
-                    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-                    if (launchIntent != null) {
+                    try {
                         startActivity(launchIntent)
-                    } else {
+                    } catch (_: Exception) {
                         Toast.makeText(
                             this@MainActivity,
-                            "No encuentro esa aplicación.",
+                            "Android no ha podido abrir esa aplicación.",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -204,5 +210,16 @@ class MainActivity : Activity() {
         } else {
             super.onBackPressed()
         }
+    }
+
+    override fun onDestroy() {
+        pendingWebPermissionRequest?.deny()
+        pendingWebPermissionRequest = null
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.removeJavascriptInterface("JarvisAndroid")
+            webView.destroy()
+        }
+        super.onDestroy()
     }
 }
