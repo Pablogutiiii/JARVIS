@@ -997,7 +997,9 @@
         let points = 0;
         if (/es-es|español.*españa|spanish.*spain/.test((voice.lang + " " + name).toLowerCase())) points += 8;
         if (/natural|neural|premium|enhanced/.test(name)) points += 12;
-        if (/google.*español|microsoft.*(elvira|alvaro|helena|pablo)/.test(name)) points += 7;
+        if (/google.*español|microsoft.*(alvaro|pablo|jorge|diego)/.test(name)) points += 7;
+        if (/\\b(alvaro|álvaro|pablo|jorge|diego|enrique|raul|raúl|andres|andrés|sergio|carlos|antonio|male|masculino)\\b/.test(name)) points += 8;
+        if (/\\b(elvira|helena|laura|lucia|lucía|monica|mónica|female|femenina)\\b/.test(name)) points -= 5;
         if (/compact|legacy|festival|eSpeak/i.test(name)) points -= 8;
         if (voice.localService === false) points += 1;
         return points;
