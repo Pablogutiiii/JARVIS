@@ -722,7 +722,7 @@
       }));
 
       const unassigned = conversations.filter(item => !item.project_id);
-      historyList.appendChild(makeHistorySection("CHATS SIN PROYECTO", unassignedSectionExpanded, () => {
+      historyList.appendChild(makeHistorySection("CHATS", unassignedSectionExpanded, () => {
         unassignedSectionExpanded = !unassignedSectionExpanded;
         projectFilter.value = "none";
         renderHistory();
