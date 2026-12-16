@@ -415,6 +415,9 @@
         <button id="openAccessibilitySettings" type="button">Configurar permiso de accesibilidad</button>
       </div>
       <p id="accessibilityStatus" class="small" aria-live="polite"></p>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button id="runJarvisDiagnostics" type="button">Ejecutar diagnóstico completo</button>
+      </div>
 
       <div class="settings-section-title">GUÍA DE USO</div>
       <div class="guide-content">
@@ -1678,6 +1681,65 @@
       refreshAccessibilitySettings();
     }
 
+    let diagnosticsOverlay = null;
+
+    async function runJarvisDiagnostics(showReport = true, cloudSyncOk = null) {
+      const native = window.JarvisAndroid;
+      if (!native || typeof native.getDiagnostics !== "function") return null;
+      let report;
+      try { report = JSON.parse(native.getDiagnostics()); }
+      catch (_) { report = { device: "Dispositivo Android", checks: [{ id: "native", label: "Diagnóstico Android", status: "error", detail: "No se pudo leer el informe nativo." }], timestamp: Date.now() }; }
+      const checks = Array.isArray(report.checks) ? report.checks : [];
+      checks.push({ id: "web", label: "Conexión del navegador", status: navigator.onLine ? "ok" : "warning", detail: navigator.onLine ? "El WebView informa de conexión de red." : "El WebView informa de que no hay conexión." });
+      if (cloudSyncOk !== null) checks.push({ id: "cloud", label: "Sincronización JARVIS", status: cloudSyncOk ? "ok" : "error", detail: cloudSyncOk ? "Se han cargado proyectos, conversaciones y recuerdos." : "No se ha completado la carga de datos de la cuenta." });
+      const counts = checks.reduce((acc, item) => { acc[item.status] = (acc[item.status] || 0) + 1; return acc; }, {});
+      report.checks = checks;
+      report.summary = { ok: counts.ok || 0, warning: counts.warning || 0, error: counts.error || 0 };
+      report.timestamp = report.timestamp || Date.now();
+      try { localStorage.setItem("jarvis_last_diagnostic", JSON.stringify(report)); } catch (_) {}
+      if (showReport) showJarvisDiagnostics(report);
+      return report;
+    }
+
+    function showJarvisDiagnostics(report) {
+      if (!diagnosticsOverlay) {
+        diagnosticsOverlay = document.createElement("div");
+        diagnosticsOverlay.id = "jarvisDiagnosticsOverlay";
+        diagnosticsOverlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,5,12,.94);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto";
+        diagnosticsOverlay.innerHTML = '<section style="width:min(720px,100%);max-height:92vh;overflow:auto;background:#061827;border:1px solid #087caa;border-radius:16px;padding:20px;color:#d9f8ff;box-shadow:0 0 28px rgba(0,190,255,.18)"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0;color:#00eaff;font-size:19px">DIAGNÓSTICO DE J.A.R.V.I.S.</h2><button id="closeJarvisDiagnostics" type="button">Cerrar</button></div><p id="jarvisDiagnosticDevice" style="color:#9fc2d1;font-size:12px"></p><div id="jarvisDiagnosticSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0"></div><div id="jarvisDiagnosticChecks" style="display:grid;gap:8px"></div><p style="font-size:11px;color:#91aebb;margin-top:14px">Las pruebas automáticas no sustituyen las pruebas reales de llamadas, reproducción, conexión Bluetooth/Wi-Fi ni el funcionamiento prolongado en HyperOS.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button id="rerunJarvisDiagnostics" type="button">Repetir comprobación</button><button id="copyJarvisDiagnostics" type="button">Copiar informe</button></div></section>';
+        document.body.appendChild(diagnosticsOverlay);
+        diagnosticsOverlay.querySelector("#closeJarvisDiagnostics").addEventListener("click", () => { diagnosticsOverlay.remove(); diagnosticsOverlay = null; });
+        diagnosticsOverlay.querySelector("#rerunJarvisDiagnostics").addEventListener("click", () => runJarvisDiagnostics(true, null));
+        diagnosticsOverlay.querySelector("#copyJarvisDiagnostics").addEventListener("click", () => {
+          const saved = localStorage.getItem("jarvis_last_diagnostic") || "";
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(saved).then(() => alert("Informe copiado.")).catch(() => alert("No se pudo copiar el informe."));
+          else alert("La copia no está disponible en este dispositivo.");
+        });
+      }
+      const date = new Date(report.timestamp || Date.now());
+      diagnosticsOverlay.querySelector("#jarvisDiagnosticDevice").textContent = (report.device || "Android") + " · Android " + (report.android || "?") + " · " + date.toLocaleString("es-ES");
+      const summary = report.summary || { ok: 0, warning: 0, error: 0 };
+      diagnosticsOverlay.querySelector("#jarvisDiagnosticSummary").textContent = "Correctas: " + summary.ok + " · Avisos: " + summary.warning + " · Errores: " + summary.error;
+      const list = diagnosticsOverlay.querySelector("#jarvisDiagnosticChecks");
+      list.replaceChildren();
+      (report.checks || []).forEach(check => {
+        const row = document.createElement("article");
+        row.style.cssText = "padding:10px;border:1px solid #17435b;border-radius:9px;background:rgba(0,12,24,.7)";
+        const color = check.status === "ok" ? "#62e6a7" : check.status === "error" ? "#ff8585" : "#ffd166";
+        const heading = document.createElement("strong");
+        heading.textContent = (check.status === "ok" ? "✓ " : check.status === "error" ? "✕ " : "⚠ ") + check.label;
+        heading.style.color = color;
+        const detail = document.createElement("p");
+        detail.textContent = check.detail || "";
+        detail.style.cssText = "margin:5px 0 0;color:#b9d1dc;font-size:12px";
+        row.append(heading, detail);
+        list.appendChild(row);
+      });
+      if (!diagnosticsOverlay.isConnected) document.body.appendChild(diagnosticsOverlay);
+    }
+
+    document.getElementById("runJarvisDiagnostics")?.addEventListener("click", () => runJarvisDiagnostics(true, null));
+
     function refreshAccessibilitySettings() {
       const status = document.getElementById("accessibilityStatus");
       const native = window.JarvisAndroid;
@@ -1777,8 +1839,10 @@
       syncStatus.textContent = "NUBE: CONECTADA";
       try {
         await loadProjects(); await loadConversations(); await loadMemories(); await startNewChat();
+        if (window.JarvisAndroid && typeof window.JarvisAndroid.getDiagnostics === "function") await runJarvisDiagnostics(true, true);
       } catch (error) {
         syncStatus.textContent = "ERROR DE SINCRONIZACIÓN";
+        if (window.JarvisAndroid && typeof window.JarvisAndroid.getDiagnostics === "function") await runJarvisDiagnostics(true, false);
         alert("La cuenta está conectada, pero hubo un problema cargando los datos: " + error.message);
       }
     }
