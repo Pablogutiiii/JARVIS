@@ -36,4 +36,4 @@ Al seleccionar un contacto, la página recibe el resultado mediante `window.onJa
 
 ## Estado actual
 
-La primera versión compilable ya incluye el selector nativo de aplicaciones instaladas y la gestión del permiso de micrófono. El selector de contactos está preparado en el puente, pero aún no tiene un control visible en el chat. Las preferencias de voz, tema y otros ajustes guardados en `localStorage` siguen siendo locales a cada dispositivo; para compartirlos entre web y Android hace falta una capa de ajustes en Supabase y probarla con la cuenta del usuario.
+La primera versión compilable ya incluye el selector nativo de aplicaciones instaladas y la gestión del permiso de micrófono. El chat Android muestra un botón para seleccionar un contacto; el número y el nombre se colocan en el campo de mensaje para que el usuario los revise antes de enviarlos. Las preferencias de voz, tema y otros ajustes guardados en `localStorage` siguen siendo locales a cada dispositivo; para compartirlos entre web y Android hace falta una capa de ajustes en Supabase y probarla con la cuenta del usuario.
