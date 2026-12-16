@@ -482,7 +482,7 @@
           <div class="guide-panel" aria-hidden="true">
             <p>También puedes dar algunas órdenes directamente, sin esperar una respuesta del modelo. Por ejemplo: «Nuevo chat», «Abre ajustes», «Abre recuerdos», «Crea proyecto Física», «Abre proyecto Física» o «Abre chat Matemáticas».</p>
             <p>En la aplicación Android también puedes decir «Abre YouTube» o el nombre de otra aplicación instalada. Para evitar abrir algo equivocado, JARVIS solo ejecuta la orden cuando encuentra una coincidencia clara. Estas órdenes se procesan en el dispositivo o en la interfaz.</p>
-            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>También puede controlar ajustes del móvil: «Sube volumen», «Baja volumen», «Pon volumen al 40 %», «Silencia», «Pon brillo al 60 %», «Abre ajustes rápidos», «Abre Bluetooth», «Abre Wi-Fi», «JARVIS, conéctate por Bluetooth a Altavoz Gris» o «JARVIS, conéctate por Wi-Fi a Casa». Para redes Wi-Fi, JARVIS puede seleccionar una red visible; si no está guardada, Android le pedirá la contraseña. Para seleccionar un dispositivo por su nombre, debe estar visible en los ajustes y tener activado el servicio de accesibilidad de JARVIS. Si Android solicita vinculación o confirmación, deberá aceptarla usted. El volumen multimedia se ajusta directamente. Para el brillo Android solicita un permiso especial. Bluetooth y Wi-Fi se gestionan desde los paneles oficiales del sistema.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
+            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». Para abrir la agenda sin botones, diga «Selecciona un contacto» o «Abre contactos». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>También puede controlar ajustes del móvil: «Sube volumen», «Baja volumen», «Pon volumen al 40 %», «Silencia», «Pon brillo al 60 %», «Abre ajustes rápidos», «Abre Bluetooth», «Abre Wi-Fi», «JARVIS, conéctate por Bluetooth a Altavoz Gris» o «JARVIS, conéctate por Wi-Fi a Casa». Para redes Wi-Fi, JARVIS puede seleccionar una red visible; si no está guardada, Android le pedirá la contraseña. Para seleccionar un dispositivo por su nombre, debe estar visible en los ajustes y tener activado el servicio de accesibilidad de JARVIS. Si Android solicita vinculación o confirmación, deberá aceptarla usted. El volumen multimedia se ajusta directamente. Para el brillo Android solicita un permiso especial. Bluetooth y Wi-Fi se gestionan desde los paneles oficiales del sistema.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
           </div>
         </section>
       </div>
@@ -1153,6 +1153,13 @@
         reply = externalSearch.destination === "maps"
           ? "Abriendo Google Maps con la búsqueda de " + externalSearch.query + ", señor."
           : "Abriendo " + externalSearch.label + " con la búsqueda de " + externalSearch.query + ", señor.";
+      }
+
+      if (/^(?:selecciona|elige|abre) (?:un )?(?:contacto|contactos|la agenda|mis contactos)$/.test(normalized) && window.JarvisAndroid && typeof window.JarvisAndroid.pickContact === "function") {
+        action = async () => {
+          window.JarvisAndroid.pickContact();
+        };
+        reply = "Abriendo sus contactos, señor. Seleccione el contacto en la agenda del teléfono.";
       }
 
       const spotifyTrackMatch = String(rawText).trim().match(/^(?:pon|reproduce|busca|ponme)\s+(.+?)\s+(?:en|con)\s+spotify[.!?]*$/i);
@@ -2394,7 +2401,7 @@
     if (window.JarvisAndroid && typeof window.JarvisAndroid.getLaunchableApplications === "function") {
       const nativeTools = document.createElement("div");
       nativeTools.id = "androidNativeTools";
-      nativeTools.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:760px;margin:8px auto;padding:10px;border:1px solid #087caa;border-radius:12px;background:rgba(0,15,30,.72)";
+      nativeTools.style.cssText = "display:none!important";
       const title = document.createElement("span");
       title.textContent = "DISPOSITIVO";
       title.style.cssText = "font-size:11px;letter-spacing:1px;color:#8fb9c9";
