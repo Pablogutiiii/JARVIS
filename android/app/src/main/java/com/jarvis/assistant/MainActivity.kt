@@ -83,6 +83,20 @@ class MainActivity : Activity() {
 
     private inner class JarvisAndroidBridge {
         @JavascriptInterface
+        fun getLaunchableApplications(): String {
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+                .map { info ->
+                    JSONObject().apply {
+                        put("label", info.loadLabel(packageManager).toString())
+                        put("packageName", info.activityInfo.packageName)
+                    }
+                }
+                .sortedBy { it.optString("label").lowercase() }
+            return org.json.JSONArray(apps).toString()
+        }
+
+        @JavascriptInterface
         fun pickContact() {
             runOnUiThread {
                 val intent = Intent(
