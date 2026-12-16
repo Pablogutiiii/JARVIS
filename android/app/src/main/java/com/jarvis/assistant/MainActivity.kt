@@ -465,6 +465,37 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun openSpotifySearch(query: String): Boolean {
+            val cleanQuery = query.trim().take(180)
+            if (cleanQuery.isBlank()) return false
+            runOnUiThread {
+                val encoded = Uri.encode(cleanQuery)
+                val spotifyIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("spotify:search:$encoded")
+                ).setPackage("com.spotify.music")
+                try {
+                    startActivity(spotifyIntent)
+                } catch (_: Exception) {
+                    try {
+                        val webIntent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://open.spotify.com/search/$encoded")
+                        )
+                        startActivity(webIntent)
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "No he podido abrir Spotify ni su búsqueda web.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
         fun getLaunchableApplications(): String {
             val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = packageManager.queryIntentActivities(launcherIntent, 0)
