@@ -30,6 +30,17 @@
     .history-row .history-item{flex:1;min-width:0}
     .history-delete{flex-shrink:0;padding:7px 9px;border-color:#65404a;background:#28131c;color:#ff9aaa;font-size:12px}
     .history-delete:hover{background:#51202d}
+    .project-filter{display:none!important}
+    .history-section{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+    .history-section-toggle,.history-project-toggle{width:100%;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:0;color:#9fc2d1;padding:8px 5px;font-size:11px;letter-spacing:1.5px}
+    .history-section-toggle:hover,.history-project-toggle:hover{background:rgba(0,120,170,.12)}
+    .history-arrow{display:inline-block;width:12px;flex:0 0 12px;text-align:center;transition:transform .18s ease;font-size:14px}
+    .history-section-toggle[aria-expanded="true"] .history-arrow,.history-project-toggle[aria-expanded="true"] .history-arrow{transform:rotate(90deg)}
+    .history-section-content,.history-project-children{display:flex;flex-direction:column;gap:4px;padding-left:9px}
+    .history-project{display:flex;flex-direction:column;gap:3px}
+    .history-project-toggle{font-size:12px;letter-spacing:0;color:#c9eaf4;padding:8px 6px}
+    .history-project-toggle.selected{color:#00eaff}
+    .history-empty{color:#7295a8;font-size:11px;padding:7px 10px;line-height:1.4}
     .account{border-top:1px solid #16465d;padding-top:12px;display:flex;flex-direction:column;gap:8px;color:#9fc2d1;font-size:12px;overflow-wrap:anywhere}
     .account button{width:100%}
     .main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:18px;overflow-y:auto}
@@ -599,34 +610,122 @@
       renderHistory();
     }
 
+    let projectsSectionExpanded = true;
+    let unassignedSectionExpanded = true;
+    const expandedProjectIds = new Set();
+
+    function makeHistorySection(title, expanded, onToggle, content) {
+      const section = document.createElement("section");
+      section.className = "history-section";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "history-section-toggle";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      const arrow = document.createElement("span");
+      arrow.className = "history-arrow";
+      arrow.textContent = "›";
+      const label = document.createElement("span");
+      label.textContent = title;
+      toggle.append(arrow, label);
+      toggle.addEventListener("click", onToggle);
+      section.appendChild(toggle);
+      if (expanded) {
+        const body = document.createElement("div");
+        body.className = "history-section-content";
+        content(body);
+        section.appendChild(body);
+      }
+      return section;
+    }
+
+    function appendConversationRow(parent, conversation) {
+      const row = document.createElement("div");
+      row.className = "history-row";
+      const button = document.createElement("button");
+      button.className = "history-item" + (conversation.id === currentConversationId ? " active" : "");
+      button.textContent = conversation.title || "Nuevo chat";
+      button.title = button.textContent;
+      button.addEventListener("click", () => openConversation(conversation.id));
+      const remove = document.createElement("button");
+      remove.className = "history-delete";
+      remove.type = "button";
+      remove.textContent = "🗑";
+      remove.title = "Eliminar conversación";
+      remove.setAttribute("aria-label", "Eliminar conversación");
+      remove.addEventListener("click", () => deleteConversation(conversation.id));
+      row.append(button, remove);
+      parent.appendChild(row);
+    }
+
     function renderHistory() {
       historyList.replaceChildren();
-      const filter = projectFilter.value;
-      const visible = conversations.filter(c => filter === "all" || (filter === "none" ? !c.project_id : c.project_id === filter));
-      if (!visible.length) {
-        const empty = document.createElement("div");
-        empty.className = "small";
-        empty.textContent = "Todavía no hay conversaciones";
-        historyList.appendChild(empty);
-      }
-      visible.forEach(conversation => {
-        const row = document.createElement("div");
-        row.className = "history-row";
-        const button = document.createElement("button");
-        button.className = "history-item" + (conversation.id === currentConversationId ? " active" : "");
-        button.textContent = conversation.title || "Nuevo chat";
-        button.title = button.textContent;
-        button.addEventListener("click", () => openConversation(conversation.id));
-        const remove = document.createElement("button");
-        remove.className = "history-delete";
-        remove.type = "button";
-        remove.textContent = "🗑";
-        remove.title = "Eliminar conversación";
-        remove.setAttribute("aria-label", "Eliminar conversación");
-        remove.addEventListener("click", () => deleteConversation(conversation.id));
-        row.append(button, remove);
-        historyList.appendChild(row);
-      });
+
+      historyList.appendChild(makeHistorySection("PROYECTOS", projectsSectionExpanded, () => {
+        projectsSectionExpanded = !projectsSectionExpanded;
+        renderHistory();
+      }, projectBody => {
+        if (!projects.length) {
+          const empty = document.createElement("div");
+          empty.className = "history-empty";
+          empty.textContent = "Todavía no hay proyectos";
+          projectBody.appendChild(empty);
+          return;
+        }
+
+        projects.forEach(project => {
+          const projectConversations = conversations.filter(item => item.project_id === project.id);
+          const expanded = expandedProjectIds.has(project.id);
+          const group = document.createElement("div");
+          group.className = "history-project";
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "history-project-toggle" + (projectFilter.value === project.id ? " selected" : "");
+          toggle.setAttribute("aria-expanded", String(expanded));
+          const arrow = document.createElement("span");
+          arrow.className = "history-arrow";
+          arrow.textContent = "›";
+          const name = document.createElement("span");
+          name.textContent = "📁 " + project.name;
+          toggle.append(arrow, name);
+          toggle.addEventListener("click", () => {
+            projectFilter.value = project.id;
+            expandedProjectIds.has(project.id) ? expandedProjectIds.delete(project.id) : expandedProjectIds.add(project.id);
+            renderHistory();
+          });
+          group.appendChild(toggle);
+
+          if (expanded) {
+            const children = document.createElement("div");
+            children.className = "history-project-children";
+            if (!projectConversations.length) {
+              const empty = document.createElement("div");
+              empty.className = "history-empty";
+              empty.textContent = "Sin chats en este proyecto";
+              children.appendChild(empty);
+            } else {
+              projectConversations.forEach(conversation => appendConversationRow(children, conversation));
+            }
+            group.appendChild(children);
+          }
+          projectBody.appendChild(group);
+        });
+      }));
+
+      const unassigned = conversations.filter(item => !item.project_id);
+      historyList.appendChild(makeHistorySection("CHATS SIN PROYECTO", unassignedSectionExpanded, () => {
+        unassignedSectionExpanded = !unassignedSectionExpanded;
+        projectFilter.value = "none";
+        renderHistory();
+      }, body => {
+        if (!unassigned.length) {
+          const empty = document.createElement("div");
+          empty.className = "history-empty";
+          empty.textContent = "Todavía no hay chats sin proyecto";
+          body.appendChild(empty);
+          return;
+        }
+        unassigned.forEach(conversation => appendConversationRow(body, conversation));
+      }));
     }
 
     async function deleteConversation(id) {
@@ -831,6 +930,8 @@
       if (error) { alert("No se pudo crear el proyecto: " + error.message); return; }
       await loadProjects();
       projectFilter.value = projects[0]?.id || "all";
+      if (projects[0]?.id) expandedProjectIds.add(projects[0].id);
+      projectsSectionExpanded = true;
       renderHistory();
     }
 
