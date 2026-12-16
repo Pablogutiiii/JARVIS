@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -520,6 +521,86 @@ class MainActivity : Activity() {
             }
             return true
         }
+
+        @JavascriptInterface
+        fun adjustMediaVolume(delta: Int): Boolean {
+            return try {
+                val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val next = (current + delta.coerceIn(-max, max)).coerceIn(0, max)
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, AudioManager.FLAG_SHOW_UI)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun setMediaVolume(percent: Int): Boolean {
+            return try {
+                val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val level = (max * percent.coerceIn(0, 100) / 100f).toInt().coerceIn(0, max)
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, AudioManager.FLAG_SHOW_UI)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun setScreenBrightness(percent: Int): Boolean {
+            if (!Settings.System.canWrite(this)) {
+                openBrightnessPermissionSettings()
+                return false
+            }
+            return try {
+                val level = (255 * percent.coerceIn(1, 100) / 100f).toInt().coerceIn(1, 255)
+                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, level)
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun canChangeScreenBrightness(): Boolean = Settings.System.canWrite(this)
+
+        @JavascriptInterface
+        fun openBrightnessPermissionSettings() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                        Uri.parse("package:" + packageName))
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "No se han podido abrir los permisos de brillo.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openBluetoothSettings() {
+            runOnUiThread {
+                try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+        }
+
+        @JavascriptInterface
+        fun openInternetSettings() {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startActivity(Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+                    } else {
+                        startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    }
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openQuickSettings(): Boolean =
+            JarvisAccessibilityService.openQuickSettings()
 
         @JavascriptInterface
         fun isAccessibilityServiceEnabled(): Boolean =
