@@ -1,26 +1,37 @@
 # J.A.R.V.I.S.
 
-Interfaz web de asistente personal con reconocimiento de voz del navegador y respuestas de Gemini.
+Asistente personal con interfaz web, cuentas de usuario, historial en la nube y aplicación Android.
 
-## Publicación web
+## Arquitectura actual
 
-GitHub Pages sirve la interfaz desde la raíz del repositorio.
+- `index.html` es la interfaz web activa. Contiene el chat, el reconocimiento y la síntesis de voz, los ajustes, el inicio de sesión y la conexión con Supabase.
+- GitHub Pages publica la interfaz en `https://pablogutiiii.github.io/JARVIS/`.
+- Supabase gestiona autenticación, proyectos, conversaciones, mensajes y memoria interna por usuario.
+- La interfaz llama al Cloudflare Worker de producción configurado en `index.html`. La clave privada del proveedor de IA debe permanecer en los secretos del Worker, nunca en el repositorio ni en la aplicación.
+- `android/` contiene la aplicación Android. La APK se construye en GitHub Actions, sin Android Studio ni Linux en el Chromebook.
 
-## Conectar la inteligencia artificial
+## Importante: archivos antiguos
 
-La clave de Gemini no se incluye en el repositorio. El backend está en `worker/index.js` y debe desplegarse como Cloudflare Worker.
+`script.js` y `style.css` pertenecen a un prototipo anterior y no se cargan desde la página actual.
 
-1. Crea un Worker en tu cuenta de Cloudflare y pega el contenido de `worker/index.js`.
-2. En la configuración del Worker, añade una variable secreta llamada `GEMINI_API_KEY` con tu clave de Google AI Studio. No la publiques ni la pegues en GitHub.
-3. Despliega el Worker y copia su dirección HTTPS.
-4. En `script.js`, sustituye `PEGA_AQUI_LA_URL_DE_TU_WORKER` por esa dirección.
-5. Guarda el cambio en GitHub. GitHub Pages actualizará la web.
+`worker/index.js` y `worker/wrangler.toml` son una plantilla antigua de Gemini. No representan el Worker de producción actual y **no deben desplegarse encima de `jarvis-ai`**. El Worker activo se administra por separado en Cloudflare. Antes de cambiar el backend hay que sincronizar su código real con este repositorio.
 
-El Worker solo acepta peticiones desde el dominio público de esta web. Revisa el uso y los límites de tu proveedor de IA para evitar consumos inesperados.
+## Desarrollo y comprobaciones
 
-## Funciones
+1. Edita `index.html` para los cambios de la interfaz web.
+2. Los cambios se publican mediante GitHub Pages.
+3. Los cambios de `android/` activan la compilación Android.
+4. La compilación comprueba la sintaxis del JavaScript integrado y genera `app-debug.apk` como artefacto descargable.
 
-- Conversación por texto.
-- Reconocimiento de voz del navegador cuando está disponible y autorizado.
-- Respuestas habladas mediante la voz del dispositivo.
-- Historial temporal de la conversación en la sesión actual.
+## Estado de sincronización
+
+Las conversaciones y los proyectos se guardan en Supabase y se comparten al iniciar sesión con la misma cuenta. Las preferencias locales de voz, velocidad, tono y tema todavía se guardan por dispositivo; la sincronización de esos ajustes entre web y Android queda pendiente.
+
+La memoria se usa internamente para aportar contexto, pero no se muestra en la interfaz.
+
+## Seguridad
+
+- La clave de Supabase que aparece en el cliente es una clave publicable, no una clave `service_role`.
+- Las tablas privadas deben mantener RLS y políticas vinculadas a `auth.uid()`.
+- El micrófono de Android solo se concede al origen HTTPS de JARVIS.
+- El selector de contactos abre la agenda del sistema y solo devuelve el contacto que el usuario elige.
