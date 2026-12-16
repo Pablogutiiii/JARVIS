@@ -20,6 +20,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         fun isRunning(): Boolean = instance != null
         fun clickVisibleText(label: String): Boolean = instance?.onMain { it.clickText(label) } ?: false
         fun selectBluetoothDevice(label: String): Int = instance?.onMain { it.selectBluetoothDeviceByName(label) } ?: 0
+        fun selectWifiNetwork(label: String): Int = instance?.onMain { it.selectBluetoothDeviceByName(label) } ?: 0
         fun setFocusedField(text: String): Boolean = instance?.onMain { it.setText(text) } ?: false
         fun scroll(forward: Boolean): Boolean = instance?.onMain { it.scrollScreen(forward) } ?: false
         fun goBack(): Boolean = instance?.onMain { it.performGlobalAction(GLOBAL_ACTION_BACK) } ?: false
