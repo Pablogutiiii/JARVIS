@@ -1309,7 +1309,9 @@
       setStatus("VOZ SILENCIADA");
     });
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognition = window.JarvisAndroid && typeof window.JarvisAndroid.startSpeechRecognition === "function"
+      ? null
+      : (window.SpeechRecognition || window.webkitSpeechRecognition);
     const micButton = document.getElementById("mic");
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
