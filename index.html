@@ -997,10 +997,10 @@
       const normalized = String(rawText || "")
         .toLocaleLowerCase("es-ES")
         .normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[\u0300-\u036f]/g, "")
         .replace(/[¿?¡!.,;:]/g, "")
         .trim()
-        .replace(/\\s+/g, " ");
+        .replace(/\s+/g, " ");
 
       let reply = "";
       let action = null;
@@ -1020,7 +1020,7 @@
       } else {
         const projectMatch = normalized.match(/^(?:crea|crear|creame|crea un|crear un) proyecto(?: llamado)? (.+)$/);
         if (projectMatch && projectMatch[1]) {
-          const projectName = String(rawText).replace(/^.*?proyecto(?:\\s+llamado)?\\s+/i, "").trim().slice(0, 80);
+          const projectName = String(rawText).replace(/^.*?proyecto(?:\s+llamado)?\s+/i, "").trim().slice(0, 80);
           if (projectName) {
             action = async () => {
               const { data, error } = await db.from("projects")
@@ -1048,7 +1048,7 @@
             const query = appMatch[1];
             const matches = apps.filter(app => {
               const label = String(app.label || "").toLocaleLowerCase("es-ES")
-                .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
               return label === query || label.startsWith(query) || query.startsWith(label);
             });
             if (matches.length === 1) {
