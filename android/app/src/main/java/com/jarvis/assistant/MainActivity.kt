@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private var pendingWebPermissionRequest: PermissionRequest? = null
     private var pendingNativeSpeechStart = false
     private var nativeSpeechActive = false
+    private var pendingAssistantVoiceStart = false
     private var speechRecognizer: SpeechRecognizer? = null
     private val trustedHost = "pablogutiiii.github.io"
     private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
     companion object {
         private const val CONTACT_PICK_REQUEST = 4102
         private const val MICROPHONE_PERMISSION_REQUEST = 4103
+        const val EXTRA_START_ASSISTANT_VOICE = "com.jarvis.assistant.START_ASSISTANT_VOICE"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,6 +55,8 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     if (Uri.parse(url).host != trustedHost) {
                         view.loadUrl(webAppUrl)
+                    } else {
+                        startAssistantVoiceIfNeeded()
                     }
                 }
             }
@@ -83,10 +87,29 @@ class MainActivity : Activity() {
         }
 
         setContentView(webView)
+        pendingAssistantVoiceStart = intent?.getBooleanExtra(EXTRA_START_ASSISTANT_VOICE, false) == true
         if (savedInstanceState == null) {
             webView.loadUrl(webAppUrl)
         } else {
             webView.restoreState(savedInstanceState)
+        }
+    }
+
+    private fun startAssistantVoiceIfNeeded() {
+        if (!pendingAssistantVoiceStart || !::webView.isInitialized) return
+        pendingAssistantVoiceStart = false
+        webView.evaluateJavascript(
+            "window.startJarvisVoiceMode && window.startJarvisVoiceMode();",
+            null
+        )
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) setIntent(intent)
+        if (intent?.getBooleanExtra(EXTRA_START_ASSISTANT_VOICE, false) == true) {
+            pendingAssistantVoiceStart = true
+            startAssistantVoiceIfNeeded()
         }
     }
 
