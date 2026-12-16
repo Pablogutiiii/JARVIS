@@ -479,7 +479,7 @@
           <div class="guide-panel" aria-hidden="true">
             <p>También puedes dar algunas órdenes directamente, sin esperar una respuesta del modelo. Por ejemplo: «Nuevo chat», «Abre ajustes», «Abre recuerdos», «Crea proyecto Física», «Abre proyecto Física» o «Abre chat Matemáticas».</p>
             <p>En la aplicación Android también puedes decir «Abre YouTube» o el nombre de otra aplicación instalada. Para evitar abrir algo equivocado, JARVIS solo ejecuta la orden cuando encuentra una coincidencia clara. Estas órdenes se procesan en el dispositivo o en la interfaz.</p>
-            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>También puede controlar ajustes del móvil: «Sube volumen», «Baja volumen», «Pon volumen al 40 %», «Silencia», «Pon brillo al 60 %», «Abre ajustes rápidos», «Abre Bluetooth», «Abre Wi-Fi» o «JARVIS, conéctate por Bluetooth a Altavoz Gris». Para seleccionar un dispositivo por su nombre, debe estar visible en los ajustes y tener activado el servicio de accesibilidad de JARVIS. Si Android solicita vinculación o confirmación, deberá aceptarla usted. El volumen multimedia se ajusta directamente. Para el brillo Android solicita un permiso especial. Bluetooth y Wi-Fi se gestionan desde los paneles oficiales del sistema.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
+            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>También puede controlar ajustes del móvil: «Sube volumen», «Baja volumen», «Pon volumen al 40 %», «Silencia», «Pon brillo al 60 %», «Abre ajustes rápidos», «Abre Bluetooth», «Abre Wi-Fi», «JARVIS, conéctate por Bluetooth a Altavoz Gris» o «JARVIS, conéctate por Wi-Fi a Casa». Para redes Wi-Fi, JARVIS puede seleccionar una red visible; si no está guardada, Android le pedirá la contraseña. Para seleccionar un dispositivo por su nombre, debe estar visible en los ajustes y tener activado el servicio de accesibilidad de JARVIS. Si Android solicita vinculación o confirmación, deberá aceptarla usted. El volumen multimedia se ajusta directamente. Para el brillo Android solicita un permiso especial. Bluetooth y Wi-Fi se gestionan desde los paneles oficiales del sistema.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
           </div>
         </section>
       </div>
@@ -1068,6 +1068,28 @@
       } else if (/^(?:abre|activa|enciende|desactiva|apaga) (?:el )?bluetooth$/.test(normalized) && androidNative?.openBluetoothSettings) {
         action = async () => androidNative.openBluetoothSettings();
         reply = "Abriendo los ajustes de Bluetooth. Android requiere que confirme allí el cambio, señor.";
+      } else if (/^(?:jarvis )?(?:conectate|conecta) por (?:wifi|wi fi) a (.+)$/.test(normalized) && androidNative?.connectWifiNetwork) {
+        const requestedNetwork = normalized.match(/^(?:jarvis )?(?:conectate|conecta) por (?:wifi|wi fi) a (.+)$/)[1].trim();
+        action = async () => {
+          if (!androidNative.isAccessibilityServiceEnabled?.()) {
+            throw new Error("Para seleccionar una red Wi-Fi por su nombre, active primero el servicio de accesibilidad de JARVIS en los ajustes de Android.");
+          }
+          if (!androidNative.connectWifiNetwork(requestedNetwork)) {
+            throw new Error("No he podido iniciar la selección Wi-Fi. Compruebe que el servicio de accesibilidad está activo.");
+          }
+        };
+        reply = "Buscando la red Wi-Fi «" + requestedNetwork + »» e intentando seleccionarla, señor.";
+      } else if (/^(?:jarvis )?(?:conectate|conecta) (?:al )?(?:wifi|wi fi) (.+)$/.test(normalized) && androidNative?.connectWifiNetwork) {
+        const requestedNetwork = normalized.match(/^(?:jarvis )?(?:conectate|conecta) (?:al )?(?:wifi|wi fi) (.+)$/)[1].trim();
+        action = async () => {
+          if (!androidNative.isAccessibilityServiceEnabled?.()) {
+            throw new Error("Para seleccionar una red Wi-Fi por su nombre, active primero el servicio de accesibilidad de JARVIS en los ajustes de Android.");
+          }
+          if (!androidNative.connectWifiNetwork(requestedNetwork)) {
+            throw new Error("No he podido iniciar la selección Wi-Fi. Compruebe que el servicio de accesibilidad está activo.");
+          }
+        };
+        reply = "Buscando la red Wi-Fi «" + requestedNetwork + "» e intentando seleccionarla, señor.";
       } else if (/^(?:abre|activa|enciende|desactiva|apaga) (?:el )?(?:wifi|wi fi|internet)$/.test(normalized) && androidNative?.openInternetSettings) {
         action = async () => androidNative.openInternetSettings();
         reply = "Abriendo los controles de conexión de Android para que confirme el cambio, señor.";
