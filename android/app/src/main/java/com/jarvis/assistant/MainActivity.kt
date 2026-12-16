@@ -465,6 +465,31 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun openExternalSearch(destination: String, query: String): Boolean {
+            val cleanQuery = query.trim().take(240)
+            if (cleanQuery.isBlank()) return false
+            val encoded = Uri.encode(cleanQuery)
+            val url = when (destination) {
+                "youtube" -> "https://www.youtube.com/results?search_query=$encoded"
+                "maps" -> "https://www.google.com/maps/search/?api=1&query=$encoded"
+                "google" -> "https://www.google.com/search?q=$encoded"
+                else -> return false
+            }
+            return try {
+                runOnUiThread {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "No se ha podido abrir el destino solicitado.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun openSpotifySearch(query: String): Boolean {
             val cleanQuery = query.trim().take(180)
             if (cleanQuery.isBlank()) return false
