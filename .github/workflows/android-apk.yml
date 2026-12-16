@@ -36,6 +36,11 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Validate embedded web JavaScript
+        run: |
+          node -e 'const fs=require("node:fs"); const html=fs.readFileSync("index.html","utf8"); const match=html.match(/<script>([\\s\\S]*?)<\\/script>/i); if(!match) throw new Error("No se encontró el JavaScript principal"); fs.writeFileSync("/tmp/jarvis-inline.js",match[1]);'
+          node --check /tmp/jarvis-inline.js
+
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug
