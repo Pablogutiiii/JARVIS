@@ -2,8 +2,12 @@ package com.jarvis.assistant
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ComponentName
+import android.service.voice.VoiceInteractionService
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -12,6 +16,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -421,6 +426,57 @@ class MainActivity : Activity() {
     }
 
     private inner class JarvisAndroidBridge {
+        @JavascriptInterface
+        fun getDiagnostics(): String {
+            val report = JSONObject()
+            val checks = org.json.JSONArray()
+            fun add(id: String, label: String, status: String, detail: String) {
+                checks.put(JSONObject().apply {
+                    put("id", id)
+                    put("label", label)
+                    put("status", status)
+                    put("detail", detail)
+                })
+            }
+            val micGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val speechAvailable = try { SpeechRecognizer.isRecognitionAvailable(this@MainActivity) } catch (_: Exception) { false }
+            val accessibility = JarvisAccessibilityService.isRunning()
+            val brightness = Settings.System.canWrite(this@MainActivity)
+            val profile = speakerEngine.hasProfile()
+            val verification = this@MainActivity.isSpeakerVerificationEnabled()
+            val audio = getSystemService(AUDIO_SERVICE) as? AudioManager
+            val connectivity = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val network = connectivity?.activeNetwork
+            val capabilities = network?.let { connectivity.getNetworkCapabilities(it) }
+            val internet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val power = getSystemService(POWER_SERVICE) as? PowerManager
+            val assistantSelected = try {
+                VoiceInteractionService.isActiveService(
+                    this@MainActivity,
+                    ComponentName(this@MainActivity, JarvisVoiceInteractionService::class.java)
+                )
+            } catch (_: Exception) { false }
+            add("app", "Aplicación Android", "ok", "JARVIS se está ejecutando en Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ").")
+            add("internet", "Conexión a Internet", if (internet) "ok" else "warning", if (internet) "Android informa de una conexión validada." else "No se detecta una conexión validada; compruebe Wi-Fi o datos móviles.")
+            add("microphone", "Permiso de micrófono", if (micGranted) "ok" else "warning", if (micGranted) "Permiso concedido." else "Falta conceder el permiso de micrófono.")
+            add("recognition", "Reconocimiento de voz Android", if (speechAvailable) "ok" else "error", if (speechAvailable) "Hay un servicio de reconocimiento disponible." else "Android no encuentra un servicio de reconocimiento de voz.")
+            add("speaker", "Perfil de voz personal", if (profile) "ok" else "warning", if (profile) "Existe un perfil local cifrado." else "Todavía no hay un perfil de voz registrado.")
+            add("verification", "Filtro de voz personal", if (verification && profile) "ok" else "warning", if (verification && profile) "La comprobación de voz está activada." else "La comprobación está desactivada o falta registrar la voz.")
+            add("accessibility", "Control de otras aplicaciones", if (accessibility) "ok" else "warning", if (accessibility) "El servicio de accesibilidad está activo." else "El permiso de accesibilidad todavía no está activado.")
+            add("brightness", "Control del brillo", if (brightness) "ok" else "warning", if (brightness) "Permiso especial concedido." else "Falta el permiso especial para modificar el brillo.")
+            add("assistant", "Asistente digital predeterminado", if (assistantSelected) "ok" else "warning", if (assistantSelected) "JARVIS está seleccionado como asistente del sistema." else "JARVIS todavía no está seleccionado como asistente digital. La app sigue pudiendo utilizarse normalmente.")
+            val audioOk = audio != null && audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) > 0
+            add("audio", "Control de volumen multimedia", if (audioOk) "ok" else "warning", if (audioOk) "El control del volumen multimedia está disponible." else "No se ha podido consultar el volumen multimedia.")
+            add("battery", "Ahorro de energía", if (power?.isPowerSaveMode == true) "warning" else "ok", if (power?.isPowerSaveMode == true) "El ahorro de batería está activo y podría limitar tareas en segundo plano." else "El ahorro de batería no está limitando el dispositivo en este momento.")
+            report.put("device", Build.MANUFACTURER + " " + Build.MODEL)
+            report.put("android", Build.VERSION.RELEASE)
+            report.put("api", Build.VERSION.SDK_INT)
+            report.put("checks", checks)
+            report.put("timestamp", System.currentTimeMillis())
+            return report.toString()
+        }
+
         @JavascriptInterface
         fun startSpeechRecognition() {
             runOnUiThread {
