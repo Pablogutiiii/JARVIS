@@ -479,7 +479,7 @@
           <div class="guide-panel" aria-hidden="true">
             <p>También puedes dar algunas órdenes directamente, sin esperar una respuesta del modelo. Por ejemplo: «Nuevo chat», «Abre ajustes», «Abre recuerdos», «Crea proyecto Física», «Abre proyecto Física» o «Abre chat Matemáticas».</p>
             <p>En la aplicación Android también puedes decir «Abre YouTube» o el nombre de otra aplicación instalada. Para evitar abrir algo equivocado, JARVIS solo ejecuta la orden cuando encuentra una coincidencia clara. Estas órdenes se procesan en el dispositivo o en la interfaz.</p>
-            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
+            <p>En Android puede pedir que abra cualquier aplicación instalada diciendo «Abre [nombre de la aplicación]». También puede dar órdenes de búsqueda como «Busca [tema] en YouTube», «Busca [lugar] en Google Maps», «Llévame a [destino]» o «Busca [tema] en Google». JARVIS abrirá la aplicación o el destino con la búsqueda preparada; algunas acciones deberán terminarse dentro de la propia aplicación.</p><p>Para música, puede decir «Pon [canción] en Spotify». JARVIS abrirá Spotify con la búsqueda preparada. La reproducción automática depende de lo que permita Spotify y puede requerir que elija el resultado.</p><p>También puede controlar ajustes del móvil: «Sube volumen», «Baja volumen», «Pon volumen al 40 %», «Silencia», «Pon brillo al 60 %», «Abre ajustes rápidos», «Abre Bluetooth» y «Abre Wi-Fi». El volumen multimedia se ajusta directamente. Para el brillo Android solicita un permiso especial. Bluetooth y Wi-Fi se gestionan desde los paneles oficiales del sistema, que pueden exigir confirmación manual.</p><p>El control de aplicaciones también admite órdenes directas cuando el permiso de accesibilidad está activado: «Pulsa [texto visible]», «Escribe [texto]» (en un campo que haya seleccionado), «Desplázate hacia abajo», «Desplázate hacia arriba» y «Vuelve atrás». Revise siempre los datos escritos antes de confirmar dentro de la aplicación. JARVIS bloquea acciones de alto impacto como enviar, pagar, comprar, borrar o llamar.</p><p>El servicio de accesibilidad es opcional, puede desactivarlo en cualquier momento desde los ajustes de Android y no funciona igual en todas las aplicaciones.</p>
           </div>
         </section>
       </div>
@@ -1021,6 +1021,46 @@
       let action = null;
 
       const accessibilityNative = window.JarvisAndroid;
+      const androidNative = window.JarvisAndroid;
+      const volumePercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?volumen (?:al )?(\\d{1,3}) ?%?$/);
+      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al )?(\\d{1,3}) ?%?$/);
+      if (volumePercent && androidNative?.setMediaVolume) {
+        const value = Math.max(0, Math.min(100, Number(volumePercent[1])));
+        action = async () => {
+          if (!androidNative.setMediaVolume(value)) throw new Error("Android no ha podido cambiar el volumen.");
+        };
+        reply = "He ajustado el volumen multimedia al " + value + " por ciento, señor.";
+      } else if (/^(?:sube|aumenta) (?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
+        action = async () => { if (!androidNative.adjustMediaVolume(1)) throw new Error("No he podido subir el volumen."); };
+        reply = "Subiendo el volumen, señor.";
+      } else if (/^(?:baja|reduce|disminuye) (?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
+        action = async () => { if (!androidNative.adjustMediaVolume(-1)) throw new Error("No he podido bajar el volumen."); };
+        reply = "Bajando el volumen, señor.";
+      } else if (/^(?:silencio|silencia|quita el sonido|mutea)$/.test(normalized) && androidNative?.setMediaVolume) {
+        action = async () => { if (!androidNative.setMediaVolume(0)) throw new Error("No he podido silenciar el volumen multimedia."); };
+        reply = "He silenciado el volumen multimedia, señor.";
+      } else if (brightnessPercent && androidNative?.setScreenBrightness) {
+        const value = Math.max(1, Math.min(100, Number(brightnessPercent[1])));
+        action = async () => {
+          if (!androidNative.canChangeScreenBrightness?.()) {
+            androidNative.openBrightnessPermissionSettings();
+            throw new Error("Android ha abierto el permiso especial para modificar el brillo. Actívelo y repita la orden.");
+          }
+          if (!androidNative.setScreenBrightness(value)) throw new Error("No he podido cambiar el brillo.");
+        };
+        reply = "Ajustando el brillo al " + value + " por ciento, señor.";
+      } else if (/^(?:abre|muestra) (?:los )?ajustes rapidos$/.test(normalized) && androidNative?.openQuickSettings) {
+        action = async () => {
+          if (!androidNative.openQuickSettings()) throw new Error("El panel de ajustes rápidos no está disponible. Compruebe el permiso de accesibilidad.");
+        };
+        reply = "Abriendo los ajustes rápidos de Android, señor.";
+      } else if (/^(?:abre|activa|enciende|desactiva|apaga) (?:el )?bluetooth$/.test(normalized) && androidNative?.openBluetoothSettings) {
+        action = async () => androidNative.openBluetoothSettings();
+        reply = "Abriendo los ajustes de Bluetooth. Android requiere que confirme allí el cambio, señor.";
+      } else if (/^(?:abre|activa|enciende|desactiva|apaga) (?:el )?(?:wifi|wi fi|internet)$/.test(normalized) && androidNative?.openInternetSettings) {
+        action = async () => androidNative.openInternetSettings();
+        reply = "Abriendo los controles de conexión de Android para que confirme el cambio, señor.";
+      }
       const clickCommand = normalized.match(/^(?:pulsa|toca|haz clic en) (.+)$/);
       const typeCommand = String(rawText).trim().match(/^(?:escribe|introduce|rellena) (.+)$/i);
       if (clickCommand && accessibilityNative?.isAccessibilityServiceEnabled?.()) {
