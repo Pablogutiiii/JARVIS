@@ -2,7 +2,11 @@ package com.jarvis.assistant
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.Locale
 
@@ -14,10 +18,28 @@ class JarvisAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile private var instance: JarvisAccessibilityService? = null
         fun isRunning(): Boolean = instance != null
-        fun clickVisibleText(label: String): Boolean = instance?.clickText(label) ?: false
-        fun setFocusedField(text: String): Boolean = instance?.setText(text) ?: false
-        fun scroll(forward: Boolean): Boolean = instance?.scrollScreen(forward) ?: false
-        fun goBack(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_BACK) ?: false
+        fun clickVisibleText(label: String): Boolean = instance?.onMain { it.clickText(label) } ?: false
+        fun setFocusedField(text: String): Boolean = instance?.onMain { it.setText(text) } ?: false
+        fun scroll(forward: Boolean): Boolean = instance?.onMain { it.scrollScreen(forward) } ?: false
+        fun goBack(): Boolean = instance?.onMain { it.performGlobalAction(GLOBAL_ACTION_BACK) } ?: false
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun onMain(action: (JarvisAccessibilityService) -> Boolean): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) return action(this)
+        val latch = CountDownLatch(1)
+        var result = false
+        mainHandler.post {
+            result = action(this)
+            latch.countDown()
+        }
+        return try {
+            latch.await(1500, TimeUnit.MILLISECONDS) && result
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
     }
 
     override fun onServiceConnected() {
