@@ -1025,8 +1025,8 @@
 
       const accessibilityNative = window.JarvisAndroid;
       const androidNative = window.JarvisAndroid;
-      const volumePercent = normalized.match(/^(?:(?:pon|ajusta|establece) (?:el )?volumen (?:al? )?|(?:baja|reduce|disminuye) (?:el )?volumen (?:al? |hasta el ))(\\d{1,3}) ?%?$/);
-      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al? )?(\\d{1,3}) ?%?$/);
+      const volumePercent = normalized.match(/^(?:(?:pon|ajusta|establece) (?:el )?volumen (?:al? )?|(?:baja|reduce|disminuye) (?:el )?volumen (?:al? |hasta el ))(\d{1,3}) ?%?$/);
+      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al? )?(\d{1,3}) ?%?$/);
       if (volumePercent && androidNative?.setMediaVolume) {
         const value = Math.max(0, Math.min(100, Number(volumePercent[1])));
         action = async () => {
