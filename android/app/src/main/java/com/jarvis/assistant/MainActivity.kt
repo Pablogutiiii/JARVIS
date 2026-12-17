@@ -49,7 +49,8 @@ class MainActivity : Activity() {
     private var activeSpeechPipeRead: ParcelFileDescriptor? = null
     private var activeSpeechPipeWrite: ParcelFileDescriptor? = null
     private val trustedHost = "pablogutiiii.github.io"
-    private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/"
+    // Versioned URL forces WebView to fetch the latest GitHub Pages app.
+    private val webAppUrl = "https://pablogutiiii.github.io/JARVIS/?app_build=20261217-2"
 
     companion object {
         private const val CONTACT_PICK_REQUEST = 4102
@@ -64,6 +65,9 @@ class MainActivity : Activity() {
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // Do not reuse stale HTML/JS; this does not clear DOM storage or Supabase session data.
+            settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+            clearCache(true)
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             webViewClient = object : WebViewClient() {
