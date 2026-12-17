@@ -595,9 +595,11 @@ class MainActivity : Activity() {
                             override fun run() {
                                 shuffleAttempts++
                                 val labels = listOf(
-                                    "Shuffle", "Shuffle play", "Aleatorio",
-                                    "Reproducir aleatoriamente", "Reproducir en modo aleatorio",
-                                    "Reproducción aleatoria", "Activar reproducción aleatoria"
+                                    "Shuffle", "Shuffle play", "Play in shuffle",
+                                    "Aleatorio", "Reproducir aleatoriamente",
+                                    "Reproducir en aleatorio", "Reproducir en modo aleatorio",
+                                    "Reproducción aleatoria", "Activar reproducción aleatoria",
+                                    "Activar modo aleatorio", "Reproducción en modo aleatorio"
                                 )
                                 val clicked = labels.any { label ->
                                     JarvisAccessibilityService.clickVisibleText(label)
