@@ -1162,10 +1162,24 @@
         reply = "Abriendo sus contactos, señor. Seleccione el contacto en la agenda del teléfono.";
       }
 
+      const spotifyPlaylistMatch = String(rawText).trim().match(/^(?:(?:abre|inicia) spotify y )?(?:reproduce|pon|ponme)(?: la| mi)? lista (.+?)(?: en modo aleatorio| en aleatorio| aleatoria| aleatorio)?[.!?]*$/i);
+      if (spotifyPlaylistMatch && window.JarvisAndroid && typeof window.JarvisAndroid.playSpotifyPlaylist === "function") {
+        const playlistName = spotifyPlaylistMatch[1].trim();
+        const shuffle = /(?:modo aleatorio|en aleatorio|aleatoria|aleatorio)/i.test(String(rawText));
+        action = async () => {
+          if (!window.JarvisAndroid.playSpotifyPlaylist(playlistName, shuffle)) {
+            throw new Error("No he podido iniciar el control de Spotify. Compruebe que el servicio de accesibilidad de JARVIS está activado en Ajustes.");
+          }
+        };
+        reply = "He abierto Spotify y estoy intentando localizar la lista «" + playlistName + "»" +
+          (shuffle ? " y activar la reproducción aleatoria." : ".") +
+          " Android intentará seleccionar los controles disponibles.";
+      }
+
       const spotifyTrackMatch = String(rawText).trim().match(/^(?:pon|reproduce|busca|ponme)\s+(.+?)\s+(?:en|con)\s+spotify[.!?]*$/i);
       const playTrackMatch = !spotifyTrackMatch && String(rawText).trim().match(/^(?:reproduce|pon|ponme)\s+(.+)$/i);
       const spotifyAppMatch = /^(pon musica|ponme musica|abre spotify|inicia spotify|reproduce musica)$/.test(normalized);
-      if (spotifyTrackMatch || playTrackMatch || spotifyAppMatch) {
+      if (!action && (spotifyTrackMatch || playTrackMatch || spotifyAppMatch)) {
         const requestedTrack = spotifyTrackMatch?.[1] || playTrackMatch?.[1] || "";
         if (window.JarvisAndroid && typeof window.JarvisAndroid.openSpotifySearch === "function") {
           action = async () => {
