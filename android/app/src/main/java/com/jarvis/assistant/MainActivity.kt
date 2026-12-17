@@ -28,6 +28,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.WindowInsets
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -114,7 +115,26 @@ class MainActivity : Activity() {
             addJavascriptInterface(JarvisAndroidBridge(), "JarvisAndroid")
         }
 
+        // Android 15/16 con targetSdk 35 aplica edge-to-edge: respetamos las barras del sistema
+        // para que la cabecera de JARVIS no quede debajo del reloj ni de la barra de navegación.
+        webView.setOnApplyWindowInsetsListener { view, insets ->
+            val values = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                intArrayOf(bars.left, bars.top, bars.right, bars.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                intArrayOf(
+                    insets.systemWindowInsetLeft,
+                    insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight,
+                    insets.systemWindowInsetBottom
+                )
+            }
+            view.setPadding(values[0], values[1], values[2], values[3])
+            insets
+        }
         setContentView(webView)
+        webView.requestApplyInsets()
         pendingAssistantVoiceStart = intent?.getBooleanExtra(EXTRA_START_ASSISTANT_VOICE, false) == true
         if (savedInstanceState == null) {
             webView.loadUrl(webAppUrl)
