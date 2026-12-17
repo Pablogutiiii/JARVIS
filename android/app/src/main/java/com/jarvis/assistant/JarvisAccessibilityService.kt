@@ -97,7 +97,9 @@ class JarvisAccessibilityService : AccessibilityService() {
         val target = nodes.firstOrNull { node ->
             val text = normalize(node.text)
             val description = normalize(node.contentDescription)
-            (text == wanted || description == wanted) && node.isVisibleToUser && node.isEnabled
+            val textMatches = text == wanted || text.startsWith("$wanted ") || text.contains(" $wanted ")
+            val descriptionMatches = description == wanted || description.startsWith("$wanted ") || description.contains(" $wanted ")
+            (textMatches || descriptionMatches) && node.isVisibleToUser && node.isEnabled
         }
         var clickable = target
         while (clickable != null && !clickable.isClickable) clickable = clickable.parent

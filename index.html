@@ -1025,19 +1025,19 @@
 
       const accessibilityNative = window.JarvisAndroid;
       const androidNative = window.JarvisAndroid;
-      const volumePercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?volumen (?:al )?(\\d{1,3}) ?%?$/);
-      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al )?(\\d{1,3}) ?%?$/);
+      const volumePercent = normalized.match(/^(?:(?:pon|ajusta|establece) (?:el )?volumen (?:al? )?|(?:baja|reduce|disminuye) (?:el )?volumen (?:al? |hasta el ))(\d{1,3}) ?%?$/);
+      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al? )?(\d{1,3}) ?%?$/);
       if (volumePercent && androidNative?.setMediaVolume) {
         const value = Math.max(0, Math.min(100, Number(volumePercent[1])));
         action = async () => {
           if (!androidNative.setMediaVolume(value)) throw new Error("Android no ha podido cambiar el volumen.");
         };
         reply = "He ajustado el volumen multimedia al " + value + " por ciento, señor.";
-      } else if (/^(?:sube|aumenta) (?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
-        action = async () => { if (!androidNative.adjustMediaVolume(1)) throw new Error("No he podido subir el volumen."); };
+      } else if (/^(?:sube|aumenta) (?:mucho )?(?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
+        action = async () => { const steps = /mucho/.test(normalized) ? 3 : 1; if (!androidNative.adjustMediaVolume(steps)) throw new Error("No he podido subir el volumen."); };
         reply = "Subiendo el volumen, señor.";
-      } else if (/^(?:baja|reduce|disminuye) (?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
-        action = async () => { if (!androidNative.adjustMediaVolume(-1)) throw new Error("No he podido bajar el volumen."); };
+      } else if (/^(?:baja|reduce|disminuye) (?:mucho mas|mucho|bastante|un poco)? ?(?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
+        action = async () => { const steps = /mucho|bastante/.test(normalized) ? 3 : 1; if (!androidNative.adjustMediaVolume(-steps)) throw new Error("No he podido bajar el volumen."); };
         reply = "Bajando el volumen, señor.";
       } else if (/^(?:silencio|silencia|quita el sonido|mutea)$/.test(normalized) && androidNative?.setMediaVolume) {
         action = async () => { if (!androidNative.setMediaVolume(0)) throw new Error("No he podido silenciar el volumen multimedia."); };
@@ -1162,10 +1162,24 @@
         reply = "Abriendo sus contactos, señor. Seleccione el contacto en la agenda del teléfono.";
       }
 
+      const spotifyPlaylistMatch = String(rawText).trim().match(/^(?:(?:abre|inicia) spotify y )?(?:reproduce|pon|ponme)(?: la| mi)? lista (.+?)(?: en modo aleatorio| en aleatorio| aleatoria| aleatorio)?[.!?]*$/i);
+      if (spotifyPlaylistMatch && window.JarvisAndroid && typeof window.JarvisAndroid.playSpotifyPlaylist === "function") {
+        const playlistName = spotifyPlaylistMatch[1].trim();
+        const shuffle = /(?:modo aleatorio|en aleatorio|aleatoria|aleatorio)/i.test(String(rawText));
+        action = async () => {
+          if (!window.JarvisAndroid.playSpotifyPlaylist(playlistName, shuffle)) {
+            throw new Error("No he podido iniciar el control de Spotify. Compruebe que el servicio de accesibilidad de JARVIS está activado en Ajustes.");
+          }
+        };
+        reply = "He abierto Spotify y estoy intentando localizar la lista «" + playlistName + "»" +
+          (shuffle ? " y activar la reproducción aleatoria." : ".") +
+          " Android intentará seleccionar los controles disponibles.";
+      }
+
       const spotifyTrackMatch = String(rawText).trim().match(/^(?:pon|reproduce|busca|ponme)\s+(.+?)\s+(?:en|con)\s+spotify[.!?]*$/i);
       const playTrackMatch = !spotifyTrackMatch && String(rawText).trim().match(/^(?:reproduce|pon|ponme)\s+(.+)$/i);
       const spotifyAppMatch = /^(pon musica|ponme musica|abre spotify|inicia spotify|reproduce musica)$/.test(normalized);
-      if (spotifyTrackMatch || playTrackMatch || spotifyAppMatch) {
+      if (!action && (spotifyTrackMatch || playTrackMatch || spotifyAppMatch)) {
         const requestedTrack = spotifyTrackMatch?.[1] || playTrackMatch?.[1] || "";
         if (window.JarvisAndroid && typeof window.JarvisAndroid.openSpotifySearch === "function") {
           action = async () => {

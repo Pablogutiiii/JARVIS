@@ -572,6 +572,59 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun playSpotifyPlaylist(playlistName: String, shuffle: Boolean): Boolean {
+            val cleanName = playlistName.trim().take(100)
+            if (cleanName.isBlank() || !JarvisAccessibilityService.isRunning()) return false
+
+            // Busca la lista solicitada y solo pulsa coincidencias visibles con el nombre exacto.
+            val opened = openSpotifySearch("playlist:$cleanName")
+            if (!opened) return false
+
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            var searchAttempts = 0
+            val findPlaylist = object : Runnable {
+                override fun run() {
+                    searchAttempts++
+                    if (JarvisAccessibilityService.clickVisibleText(cleanName)) {
+                        if (!shuffle) {
+                            Toast.makeText(this@MainActivity, "Lista «$cleanName» seleccionada.", Toast.LENGTH_SHORT).show()
+                            return
+                        }
+                        handler.postDelayed(object : Runnable {
+                            var shuffleAttempts = 0
+                            override fun run() {
+                                shuffleAttempts++
+                                val labels = listOf(
+                                    "Shuffle", "Shuffle play", "Play in shuffle",
+                                    "Aleatorio", "Reproducir aleatoriamente",
+                                    "Reproducir en aleatorio", "Reproducir en modo aleatorio",
+                                    "Reproducción aleatoria", "Activar reproducción aleatoria",
+                                    "Activar modo aleatorio", "Reproducción en modo aleatorio"
+                                )
+                                val clicked = labels.any { label ->
+                                    JarvisAccessibilityService.clickVisibleText(label)
+                                }
+                                if (clicked) {
+                                    Toast.makeText(this@MainActivity, "Reproducción aleatoria activada.", Toast.LENGTH_SHORT).show()
+                                } else if (shuffleAttempts < 12) {
+                                    handler.postDelayed(this, 600)
+                                } else {
+                                    Toast.makeText(this@MainActivity, "He abierto la lista, pero Spotify no ha expuesto el control aleatorio.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }, 1600)
+                    } else if (searchAttempts < 20) {
+                        handler.postDelayed(this, 500)
+                    } else {
+                        Toast.makeText(this@MainActivity, "No he encontrado una lista llamada «$cleanName» en los resultados de Spotify.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            handler.postDelayed(findPlaylist, 1800)
+            return true
+        }
+
+        @JavascriptInterface
         fun openSpotifySearch(query: String): Boolean {
             val cleanQuery = query.trim().take(180)
             if (cleanQuery.isBlank()) return false
