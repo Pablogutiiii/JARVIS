@@ -1025,19 +1025,19 @@
 
       const accessibilityNative = window.JarvisAndroid;
       const androidNative = window.JarvisAndroid;
-      const volumePercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?volumen (?:al )?(\\d{1,3}) ?%?$/);
-      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al )?(\\d{1,3}) ?%?$/);
+      const volumePercent = normalized.match(/^(?:(?:pon|ajusta|establece) (?:el )?volumen (?:al? )?|(?:baja|reduce|disminuye) (?:el )?volumen (?:al? |hasta el ))(\\d{1,3}) ?%?$/);
+      const brightnessPercent = normalized.match(/^(?:pon|ajusta|establece) (?:el )?brillo (?:al? )?(\\d{1,3}) ?%?$/);
       if (volumePercent && androidNative?.setMediaVolume) {
         const value = Math.max(0, Math.min(100, Number(volumePercent[1])));
         action = async () => {
           if (!androidNative.setMediaVolume(value)) throw new Error("Android no ha podido cambiar el volumen.");
         };
         reply = "He ajustado el volumen multimedia al " + value + " por ciento, señor.";
-      } else if (/^(?:sube|aumenta) (?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
-        action = async () => { if (!androidNative.adjustMediaVolume(1)) throw new Error("No he podido subir el volumen."); };
+      } else if (/^(?:sube|aumenta) (?:mucho )?(?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
+        action = async () => { const steps = /mucho/.test(normalized) ? 3 : 1; if (!androidNative.adjustMediaVolume(steps)) throw new Error("No he podido subir el volumen."); };
         reply = "Subiendo el volumen, señor.";
-      } else if (/^(?:baja|reduce|disminuye) (?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
-        action = async () => { if (!androidNative.adjustMediaVolume(-1)) throw new Error("No he podido bajar el volumen."); };
+      } else if (/^(?:baja|reduce|disminuye) (?:mucho mas|mucho|bastante|un poco)? ?(?:el )?volumen$/.test(normalized) && androidNative?.adjustMediaVolume) {
+        action = async () => { const steps = /mucho|bastante/.test(normalized) ? 3 : 1; if (!androidNative.adjustMediaVolume(-steps)) throw new Error("No he podido bajar el volumen."); };
         reply = "Bajando el volumen, señor.";
       } else if (/^(?:silencio|silencia|quita el sonido|mutea)$/.test(normalized) && androidNative?.setMediaVolume) {
         action = async () => { if (!androidNative.setMediaVolume(0)) throw new Error("No he podido silenciar el volumen multimedia."); };
